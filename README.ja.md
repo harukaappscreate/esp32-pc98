@@ -192,6 +192,7 @@ node tests/web.mjs
 ## 先にこの道を歩いた人たち
 
 - mochimochi-man さんの [98S3](https://github.com/mochimochi-man/98S3)：ESP32-S3 の PC-9801。こちらが先です。C で、286 と、386 の命令の一部
+- 同じ mochimochi-man さんの np2_espresso：さらに前（2026 年 8 月）に公開された、ESP32-S3 の PC-9801。np2kai をもとにした物です。2027 年 1 月 1 日にはページが見つからなかったので、[動かした人の記事](https://note.com/naokiya_sgc/n/n0ccd64777f16)を載せます
 - Chunhui He さんの [tiny386](https://github.com/hchunhui/tiny386)：ESP32-S3 の IBM PC。Linux と Windows 95 が動きます。C
 - [neetan](https://github.com/neetandev/neetan) と [pc98-rust](https://github.com/takahirox/pc98-rust)：Rust の PC-98 エミュレーター。パソコンとブラウザー用
 

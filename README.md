@@ -194,6 +194,7 @@ node tests/web.mjs
 ## Others on this road
 
 - [98S3](https://github.com/mochimochi-man/98S3) by mochimochi-man was there before: a PC-9801 on the ESP32-S3, in C, with a 286 and some instructions of the 386.
+- np2_espresso, by mochimochi-man too, was there even earlier (August 2026): a PC-9801 on the ESP32-S3, based on np2kai. Its page could not be found on January 1, 2027, but somebody [wrote about running it](https://note.com/naokiya_sgc/n/n0ccd64777f16) (in Japanese).
 - [tiny386](https://github.com/hchunhui/tiny386) by Chunhui He runs Linux and Windows 95 on an ESP32-S3, as an IBM PC, in C.
 - [neetan](https://github.com/neetandev/neetan) and [pc98-rust](https://github.com/takahirox/pc98-rust) are PC-98 emulators in Rust for computers and browsers.
 
