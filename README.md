@@ -2,6 +2,8 @@
 
 **A PC-98 on a microcontroller: an emulator of NEC's 386 computers for Japan, written in Rust for the ESP32-S3. It starts Linux 7.2, and it plays two 3D shooters of its own in 256 colours with sound: DEEPER, and BENT LIGHT, a flight around a black hole.** ([日本語](README.ja.md))
 
+Unlike [98S3](https://github.com/mochimochi-man/98S3), the PC-9801 for the ESP32-S3 that was there before, it emulates the 32-bit mode of the 386, so Linux for the PC-98 starts, and the same emulator runs in the browser.
+
 ### ▶ Play in the browser: [DEEPER](https://harukaappscreate.github.io/esp32-pc98/) or [BENT LIGHT](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
 [<img src="images/deeper.gif" width="49%" alt="DEEPER, a 3D shooter, in the emulator: a giant ship, a city at night, a tunnel, liquid metal, a fractal">](https://harukaappscreate.github.io/esp32-pc98/) [<img src="images/bentlight.gif" width="49%" alt="BENT LIGHT, a 3D shooter, in the emulator: a black hole with its bent ring, a twisted beam, a star that is torn apart, the fall, the ring of light">](https://harukaappscreate.github.io/esp32-pc98/#bentlight)

@@ -2,6 +2,8 @@
 
 **マイコンの中の PC-98。NEC の 386 パソコンのエミュレーターを Rust で書いて、ESP32-S3 で動かしています。Linux 7.2 が起動し、自作の 3D シューティング 2 本が、256 色・音つきで遊べます。『奥へ、もっと奥へ（DEEPER）』と、ブラックホールのまわりを飛ぶ『光が曲がる宇宙（BENT LIGHT）』です。** （[English](README.md)）
 
+先輩の [98S3](https://github.com/mochimochi-man/98S3)（ESP32-S3 の PC-9801）との違いは、386 の 32 ビットのモードまでまねるので PC-98 用の Linux が起動することと、同じ物がブラウザーでも動くことです。
+
 ### ▶ ブラウザーで遊ぶ：[奥へ、もっと奥へ](https://harukaappscreate.github.io/esp32-pc98/)／[光が曲がる宇宙](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
 [<img src="images/deeper.gif" width="49%" alt="エミュレーターで動く DEEPER。巨大戦艦、夜の都市、トンネル、液体金属、フラクタル">](https://harukaappscreate.github.io/esp32-pc98/) [<img src="images/bentlight.gif" width="49%" alt="エミュレーターで動く BENT LIGHT。ブラックホールと曲がった輪、ねじれた光の柱、裂ける星、落下、光の輪">](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
