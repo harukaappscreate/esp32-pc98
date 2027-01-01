@@ -1199,7 +1199,7 @@ These come without a license text. They are offered under MIT or Apache-2.0 and 
 Apache-2.0, whose text follows.
 
 ==============================================================================
-The boot loader of ESP-IDF, (c) Espressif Systems (Shanghai) CO LTD, which espflash puts in front of the firmware
+The boot loader of ESP-IDF, (c) Espressif Systems (Shanghai) CO LTD, only in the file esp32-pc98-deeper.bin
 ------------------------------------------------------------------------------
 
 Apache License

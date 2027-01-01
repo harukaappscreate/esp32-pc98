@@ -9,6 +9,7 @@ An ESP32-S3 N16R8 with an ILI9341 display, 240 × 320. The firmware and the disk
 | Linux | Starts from the flash as far as the prompt. The kernel in memory is the right one, block by block (`[crc]` in the log) |
 | DEEPER | One whole round of its demo and the title. 53 reports, one every 3 seconds: 49 of them say 56.3 or 56.4 frames a second, the lowest 55.1 |
 | Display, page in Chrome, sound | Seen and heard |
+| `esp32-pc98-deeper.bin` (SHA-256 `ffd1bf5639afc1d1d6c118a24a0a45977803360adcbf18ddab82ada5c9abc371`), written with Chrome and esptool-js | Written in 10 seconds and compared by the tool. DEEPER appears on the display |
 | DEEPER in the browser (not the board) | Played, and the sound is right |
 
 The numbers in the README come from this log. In it, `fps` is the speed of the PC-98, `cpu` is the time that the core with the 386 was busy, and `c1=25x` means 25 new pictures on the display in those 3 seconds.

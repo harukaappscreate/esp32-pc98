@@ -24,7 +24,7 @@ Everything else was written for this project: the 386, the PC-98, its BIOS, its 
 
 `tools/fetch_sst.sh` gets [SingleStepTests/80386](https://github.com/SingleStepTests/80386) (MIT), tests for a 386.
 
-## In the firmware that you build
+## In the firmware that you build, or get from Releases
 
 Cargo gets these crates from crates.io. The versions are in `firmware/esp32s3/Cargo.lock`. What ends up in the firmware can be used under the MIT license or Apache-2.0.
 
@@ -32,7 +32,7 @@ Cargo gets these crates from crates.io. The versions are in `firmware/esp32s3/Ca
 - Embassy: `embassy-usb-driver`, `embassy-usb-synopsys-otg`, `embassy-sync`, `embassy-futures`, `embassy-hal-internal`
 - Rust's `core`, `alloc` and `compiler_builtins`, and small crates such as `critical-section`, `log`, `portable-atomic`, `heapless`, `embedded-hal`
 
-`espflash` puts the boot loader of [ESP-IDF](https://github.com/espressif/esp-idf) (Apache-2.0) in front of it. The license texts are in [LICENSES.txt](LICENSES.txt).
+`esp32-pc98-deeper.bin` in Releases also contains the boot loader of [ESP-IDF](https://github.com/espressif/esp-idf) (Apache-2.0), which `espflash` puts in front of the firmware. The license texts are in [LICENSES.txt](LICENSES.txt).
 
 ## In `web/pc98.wasm`
 

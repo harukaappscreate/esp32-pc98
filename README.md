@@ -87,6 +87,17 @@ The picture also comes to the browser, so it may do without the display. That wa
 
 **This erases what is on the board now.**
 
+### DEEPER only, with Chrome alone
+
+1. Download [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin) (3.8 MB).
+2. Open <https://espressif.github.io/esptool-js/>, the flash tool of the maker of the chip. Press **Connect** and choose *USB JTAG/serial debug unit*.
+3. Change *Flash Address* to **`0x0`**, choose the file, leave the rest as it is, and press **Program**. It takes well under a minute.
+4. When it is done, unplug the cable and plug it in again. Close that page.
+
+If Connect finds nothing: hold **BOOT**, press and release **RST**, release BOOT, and try again.
+
+### With Linux, from the source
+
 You need [Rust](https://rustup.rs/) and Python 3.
 
 ```sh
@@ -101,8 +112,6 @@ espflash flash --confirm-port --flash-size 16mb --partition-table firmware/esp32
     firmware/esp32s3/target/xtensa-esp32s3-none-elf/release/pc98-esp32s3
 espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 ```
-
-If `espflash` finds no board: hold **BOOT**, press and release **RST**, release BOOT, and try again.
 
 The display turns blue, green squares appear in the corner, and Linux begins. Without Linux on the board, DEEPER begins at once.
 

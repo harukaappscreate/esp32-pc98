@@ -87,6 +87,17 @@ PC-98 がモニターに画面を送る回数は、1 秒に 60 回ではなく 5
 
 **基板に今入っているものは消えます。**
 
+### DEEPER だけ：Chrome だけでできる方法
+
+1. [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin)（3.8 MB）をダウンロードします。
+2. <https://espressif.github.io/esptool-js/> を Chrome で開きます（チップの会社の書き込みツール）。**Connect** を押して、「USB JTAG/serial debug unit」を選びます。
+3. *Flash Address* を **`0x0`** に書きかえ、ファイルを選んで、**Program** を押します。ほかの欄はそのままです。1 分もかかりません。
+4. 終わったら USB ケーブルを抜いて、また挿します。書き込みのページは閉じます。
+
+Connect で見つからないとき：**BOOT** を押したまま **RST** を押して離し、BOOT を離してから、もう一度。
+
+### Linux も入れる：ソースから作る方法
+
 [Rust](https://rustup.rs/) と Python 3 が要ります。
 
 ```sh
@@ -101,8 +112,6 @@ espflash flash --confirm-port --flash-size 16mb --partition-table firmware/esp32
     firmware/esp32s3/target/xtensa-esp32s3-none-elf/release/pc98-esp32s3
 espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 ```
-
-`espflash` が基板を見つけないとき：**BOOT** を押したまま **RST** を押して離し、BOOT を離してから、もう一度。
 
 液晶が青くなり、左上に緑の四角が並んでから、Linux が始まります。Linux を入れていないときは、すぐ DEEPER が始まります。
 
