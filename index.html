@@ -1,0 +1,338 @@
+<!doctype html>
+<!-- Copyright (c) 2026 haruka_apps. MIT License. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>esp32-pc98 (unofficial): play DEEPER on a PC-98 in the browser</title>
+    <meta name="description" content="An emulator of NEC's 386 computers for Japan, written in Rust for the ESP32-S3. Here it runs in your browser: play DEEPER, a 3D shooter in 256 colours." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://harukaappscreate.github.io/esp32-pc98/" />
+    <meta property="og:title" content="esp32-pc98: a PC-98 on a microcontroller" />
+    <meta property="og:description" content="Written in Rust for the ESP32-S3. The same emulator runs in your browser here: play DEEPER, a 3D shooter in 256 colours." />
+    <meta property="og:image" content="https://harukaappscreate.github.io/esp32-pc98/images/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="images/icon.png" />
+    <style>
+      /* The grey plastic of the computer, the glass of its monitor, and the row of
+         function keys that a PC-98 shows in reverse at the bottom of its screen. */
+      :root { --case: #cdd0cb; --seam: #a3a8a3; --ink: #20252e; --soft: #4a525e; --glass: #07080c; --bezel: #34383f; --text: #ffffff; --link: #173f9e; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--case); color: var(--ink); font: 17px/1.75 "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Segoe UI", system-ui, sans-serif; }
+      main { max-width: 1000px; margin: 0 auto; padding: 18px 20px 56px; }
+      a { color: var(--link); }
+      h1 { margin: 0; font-size: clamp(25px, 4.2vw, 38px); line-height: 1.25; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+      h2 { margin: 46px 0 10px; font-size: 22px; line-height: 1.35; }
+      p { margin: 0 0 14px; max-width: 42em; }
+      header { display: flex; gap: 20px; justify-content: space-between; align-items: start; }
+      header button { flex: none; font: inherit; font-size: 15px; color: var(--ink); background: none; border: 1px solid var(--ink); border-radius: 3px; padding: 5px 14px; min-height: 40px; cursor: pointer; }
+      .lead { margin: 8px 0 18px; }
+
+      #monitor { background: var(--bezel); padding: 14px; border-radius: 10px 10px 4px 4px; outline: 0; }
+      #monitor:focus-visible { box-shadow: 0 0 0 3px var(--link); }
+      #glass { background: var(--glass); }
+      canvas { display: block; margin: 0 auto; width: 100%; aspect-ratio: 8 / 5; touch-action: manipulation; }
+      #keys { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; background: var(--glass); }
+      #keys button { flex: 1 1 17%; font: 700 15px/1.3 ui-monospace, Menlo, Consolas, "Hiragino Sans", "Noto Sans Mono CJK JP", monospace; color: #000; background: var(--text); border: 0; border-radius: 0; padding: 4px 6px; min-height: 40px; cursor: pointer; }
+      #keys button:hover { background: #00ffff; }
+      #keys button:focus-visible { outline: 3px solid #ffff00; outline-offset: 2px; }
+      #keys button:disabled { background: #6b6f76; cursor: default; }
+      #say { margin: 12px 0 0; min-height: 3.5em; max-width: none; }
+      #say b { font-weight: 700; }
+
+      #pad { display: none; justify-content: space-between; align-items: center; padding: 16px 6px 4px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      #stick, #fire { touch-action: none; border: 2px solid var(--ink); border-radius: 50%; background: #dfe1dd; display: grid; place-items: center; }
+      #stick { width: 168px; height: 168px; }
+      #stick span { width: 62px; height: 62px; border-radius: 50%; background: var(--ink); }
+      #fire { width: 120px; height: 120px; font-weight: 800; }
+      #fire.down { background: var(--ink); color: var(--case); }
+      @media (pointer: coarse) { #pad { display: flex; } }
+
+      table { border-collapse: collapse; margin: 0 0 16px; }
+      th, td { text-align: left; vertical-align: top; padding: 7px 22px 7px 0; border-bottom: 1px solid var(--seam); font-weight: 400; }
+      th { font-weight: 700; white-space: nowrap; }
+      figure { margin: 18px 0; }
+      figure img { display: block; max-width: 100%; height: auto; }
+      figcaption { margin-top: 6px; color: var(--soft); font-size: 15px; }
+      code { font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+      .go { display: inline-block; padding: 9px 20px; border: 2px solid var(--link); border-radius: 3px; text-decoration: none; font-weight: 700; }
+      .go:hover { background: var(--link); color: #fff; }
+      a:focus-visible, header button:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+      footer { margin-top: 52px; padding-top: 16px; border-top: 1px solid var(--seam); color: var(--soft); font-size: 15px; }
+      html[lang="en"] .ja, html[lang="ja"] .en { display: none; }
+      :fullscreen #glass { display: flex; align-items: center; justify-content: center; height: 100%; }
+      #monitor:fullscreen { padding: 0; border-radius: 0; background: var(--glass); }
+      #monitor:fullscreen #keys { display: none; }
+      #monitor:fullscreen canvas { width: min(100vw, 160vh); }
+      @media (max-width: 620px) {
+        /* The game and its stick have to fit on the screen of a telephone: first the game, then the words. */
+        main { display: flex; flex-direction: column; padding-top: 12px; }
+        main > * { order: 5; }
+        header { order: 0; margin-bottom: 12px; }
+        h1 { font-size: 22px; }
+        #monitor { order: 1; padding: 8px; }
+        #pad { order: 2; }
+        #say { order: 3; }
+        .lead { order: 4; }
+        #keys { gap: 6px; padding: 8px; }
+        #keys button { flex-basis: 30%; font-size: 14px; min-height: 38px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><span class="en">A PC-98 that runs on a microcontroller</span><span class="ja">マイコンで動く PC-98</span></h1>
+        <button type="button" id="language" lang="ja">日本語</button>
+      </header>
+      <p class="lead en">An emulator of NEC's 386 computers for Japan, written in Rust for the ESP32-S3. On this page the same emulator runs in your browser, with DEEPER, a 3D shooter in 256 colours.</p>
+      <p class="lead ja">NEC の 386 パソコンのエミュレーターを、ESP32-S3 のために Rust で書きました。このページでは、同じエミュレーターがブラウザーの中で動いています。遊べるのは、256 色の 3D シューティング『奥へ、もっと奥へ（DEEPER）』です。</p>
+
+      <div id="monitor" tabindex="0" role="application" aria-label="DEEPER">
+        <div id="glass"><canvas id="screen" width="640" height="400"></canvas></div>
+        <div id="keys">
+          <button type="button" id="pause" disabled></button>
+          <button type="button" id="sound" disabled></button>
+          <button type="button" id="speed" disabled></button>
+          <button type="button" id="full" disabled></button>
+          <button type="button" id="again" disabled></button>
+        </div>
+      </div>
+      <div id="pad" aria-hidden="true"><div id="stick"><span></span></div><div id="fire"></div></div>
+      <p id="say" role="status"></p>
+
+      <h2><span class="en">How to play</span><span class="ja">遊び方</span></h2>
+      <table class="en">
+        <tr><th>Arrow keys, or W A S D</th><td>fly</td></tr>
+        <tr><th>Z, X or Space</th><td>start, fire. Hold it down</td></tr>
+        <tr><th>F</th><td>the number in the corner: pictures a second</td></tr>
+        <tr><th>Gamepad</th><td>works, too</td></tr>
+      </table>
+      <table class="ja">
+        <tr><th>矢印キー、または W A S D</th><td>動く</td></tr>
+        <tr><th>Z、X、スペース</th><td>始める、撃つ。押しっぱなしで連射</td></tr>
+        <tr><th>F</th><td>右下の数字（1 秒に何枚の絵が出たか）</td></tr>
+        <tr><th>ゲームパッド</th><td>使えます</td></tr>
+      </table>
+
+      <h2><span class="en">On the real board</span><span class="ja">本物の基板では</span></h2>
+      <p class="en">The ESP32-S3 is a chip with two cores at 240 MHz and, on the board used here, 8 MB of memory. On January 1, 2027 it ran DEEPER at 55.1 to 56.4 frames a second. 56.4 is the full speed of a PC-98. The 386 draws every dot itself, so about 11 of them are new pictures. This page starts with the same 8 MHz; the key <b>CPU</b> shows what a faster 386 would do.</p>
+      <p class="ja">ESP32-S3 は、240 MHz のコアが 2 つのチップです。使った基板のメモリーは 8 MB です。2027 年 1 月 1 日の測定では、DEEPER を 1 秒 55.1〜56.4 コマで動かしました。56.4 が、PC-98 の全速です。点は全部 386 が計算して描くので、そのうち新しい絵は 11 枚くらいです。このページも、同じ 8 MHz で始まります。<b>CPU</b> のキーを押すと、もっと速い 386 ならどうなるかが見られます。</p>
+      <figure>
+        <img src="images/linux.gif" width="640" height="400" loading="lazy" alt="Linux 7.2 starts on the emulated PC-98 and answers the commands uname, head and free" />
+        <figcaption class="en">It starts Linux 7.2 as well. Linux is not on this page; the board gets it from its authors.</figcaption>
+        <figcaption class="ja">Linux 7.2 も起動します。Linux はこのページには入っていません。基板に入れるときは、作者の配っている所から取ってきます。</figcaption>
+      </figure>
+      <p><a class="go" href="https://github.com/harukaappscreate/esp32-pc98"><span class="en">Build it: parts, wiring, source</span><span class="ja">作り方を見る（部品、配線、ソース）</span></a></p>
+      <p class="en">Do you have the board already? <a href="web/pad.html">This page</a> talks to it over USB, in Chrome or Edge: picture, sound, keyboard, gamepad, recording. It is in Japanese.</p>
+      <p class="ja">もう基板がある人は、<a href="web/pad.html">基板の操作ページ</a>へ。USB でつないで、画面、音、キーボード、ゲームパッド、録画が使えます（Chrome か Edge）。</p>
+
+      <footer>
+        <p class="en"><strong>Unofficial hobby project</strong> by haruka_apps, not connected with or endorsed by NEC. PC-98 is a product name of NEC. There is no ROM and no software of NEC in it. No warranty. <a href="https://github.com/harukaappscreate/esp32-pc98">MIT license</a>. The page sends nothing anywhere.</p>
+        <p class="ja">haruka_apps による<strong>個人の非公式な作品</strong>です。NEC とは関係がなく、承認も受けていません。PC-98 は NEC の製品名です。NEC の ROM とソフトは入っていません。無保証です。<a href="https://github.com/harukaappscreate/esp32-pc98">MIT ライセンス</a>。このページは、どこへも何も送りません。</p>
+      </footer>
+    </main>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id), html = document.documentElement;
+      const TEXT = {
+        en: {
+          other: "日本語", pause: "PAUSE", go: "GO ON", sound: "SOUND OFF", quiet: "SOUND ON", slow: "CPU 8 MHz", fast: "CPU 80 MHz", full: "FULL SCREEN", again: "RESTART", fire: "FIRE",
+          wait: "Loading the computer and its disk (1 MB).",
+          hello: "Press <b>Z</b> to start, or watch the demo. Sound comes with the first key or click.",
+          touch: "Press <b>FIRE</b> to start, or watch the demo. Sound comes with the first touch.",
+          run: (f, p) => `PC-98: ${f} of 56.4 frames a second. New pictures: ${p} a second.`,
+          stop: "Stopped.", bad: "The computer could not be loaded. Look at your connection and load the page again.",
+          file: "A browser does not load the disk from a file. In this folder, run <code>python3 -m http.server</code> and open http://localhost:8000/",
+        },
+        ja: {
+          other: "English", pause: "止める", go: "続ける", sound: "音を消す", quiet: "音を出す", slow: "CPU 8 MHz", fast: "CPU 80 MHz", full: "全画面", again: "最初から", fire: "撃つ",
+          wait: "パソコン本体とディスクを読み込んでいます（1 MB）。",
+          hello: "<b>Z</b> で始まります。そのままなら、デモが流れます。音は、キーを押すかクリックすると出ます。",
+          touch: "<b>撃つ</b> で始まります。そのままなら、デモが流れます。音は、画面に触ると出ます。",
+          run: (f, p) => `PC-98：1 秒に ${f} コマ（全速は 56.4）。新しい絵：1 秒に ${p} 枚。`,
+          stop: "止まっています。", bad: "読み込めませんでした。接続を確かめて、ページを開き直してください。",
+          file: "ファイルから直接開くと、ディスクを読めません。このフォルダーで <code>python3 -m http.server</code> を動かして、http://localhost:8000/ を開いてください。",
+        },
+      };
+      const RATE = 7896000 / 140000;          // frames a second, 56.4
+      const BOARD = 4, FAST = 40;             // the clock of the 386 in steps of 2 MHz
+      const touch = matchMedia("(pointer: coarse)").matches;
+      let pc = null, image = null, state = "wait", numbers = null;
+      let paused = false, muted = false, clock = BOARD, touched = false;
+
+      /* ---- words ---- */
+      function show() {
+        const t = TEXT[html.lang];
+        $("language").textContent = t.other; $("language").lang = html.lang === "en" ? "ja" : "en";
+        $("pause").textContent = paused ? t.go : t.pause;
+        $("sound").textContent = muted ? t.quiet : t.sound;
+        $("speed").textContent = clock === BOARD ? t.slow : t.fast;
+        $("full").textContent = t.full; $("again").textContent = t.again; $("fire").textContent = t.fire;
+        $("say").innerHTML = state !== "run" ? t[state] : paused ? t.stop : touched && numbers ? t.run(...numbers) : touch ? t.touch : t.hello;
+      }
+
+      /* ---- sound: pieces of 32,000 samples a second, one behind the other ---- */
+      let audio = null, gain = null, next = 0;
+      function wake() {
+        touched = true;
+        if (!audio) {
+          const Audio = window.AudioContext || window.webkitAudioContext;
+          if (!Audio) return;
+          audio = new Audio();
+          gain = audio.createGain();
+          gain.gain.value = muted ? 0 : 0.8;
+          gain.connect(audio.destination);
+        }
+        if (audio.state !== "running" && !paused) audio.resume().catch(() => {});
+      }
+      function play(samples) {
+        if (!audio || audio.state !== "running" || !samples.length) return;
+        const piece = audio.createBuffer(2, samples.length / 2, 32000), left = piece.getChannelData(0), right = piece.getChannelData(1);
+        for (let i = 0, j = 0; i < left.length; i++) { left[i] = samples[j++] / 32768; right[i] = samples[j++] / 32768; }
+        const source = audio.createBufferSource();
+        source.buffer = piece;
+        source.connect(gain);
+        if (next < audio.currentTime + 0.01) next = audio.currentTime + 0.06;
+        source.start(next);
+        next += piece.duration;
+      }
+
+      /* ---- the computer ---- */
+      // A call may move the memory: take the address first, then the buffer.
+      const bytes = (at, length, Type = Uint8ClampedArray) => new Type(pc.memory.buffer, at, length);
+      const draw = $("screen").getContext("2d", { alpha: false }), picture = draw.createImageData(640, 400);
+      function start() {
+        bytes(pc.disk(image.length), image.length).set(image);
+        pc.start();
+        pc.clock(clock);
+        held.clear();
+      }
+      let last = 0, due = 0, frames = 0, marks = [];           // marks: time, frames and pictures, once a second
+      function tick(now) {
+        requestAnimationFrame(tick);
+        due += Math.min(now - last, 250) / 1000 * RATE;
+        last = now;
+        if (paused) { due = 0; marks = []; return; }
+        pad();
+        let n = Math.floor(due);
+        due -= n;
+        if (audio && next - audio.currentTime > 0.2) n = Math.max(0, n - 1);      // the sound card is a little slower
+        if (n) {
+          const count = pc.run(n);
+          play(bytes(pc.sound(), count, Int16Array));
+          picture.data.set(bytes(pc.picture(), 640 * 400 * 4));
+          draw.putImageData(picture, 0, 0);
+          frames += n;
+        }
+        if (!marks.length || now - marks.at(-1)[0] > 1000) {
+          if (marks.length && (now - marks.at(-1)[0] > 2000 || pc.pictures() < marks.at(-1)[2])) marks = [];
+          marks.push([now, frames, pc.pictures()]);
+          if (marks.length > 6) marks.shift();
+          const [t, f, p] = marks[0], s = (now - t) / 1000;
+          numbers = s ? [Math.min((frames - f) / s, RATE).toFixed(1), Math.round((pc.pictures() - p) / s)] : null;
+          show();
+        }
+      }
+
+      /* ---- keys: the numbers of the keyboard of a PC-98 ---- */
+      const UP = 0x3A, LEFT = 0x3B, RIGHT = 0x3C, DOWN = 0x3D, FIRE = 0x29, SPACE = 0x34;
+      const KEY = { ArrowUp: UP, ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowDown: DOWN, KeyW: 0x11, KeyA: 0x1D, KeyS: 0x1E, KeyD: 0x1F, KeyZ: FIRE, KeyX: 0x2A, Space: SPACE, Enter: 0x1C, KeyF: 0x20 };
+      const held = new Map();                 // key of the PC-98: who holds it
+      function press(code, who, down) {
+        if (!pc) return;
+        const by = held.get(code) ?? new Set(), was = by.size > 0;
+        if (down) by.add(who); else by.delete(who);
+        held.set(code, by);
+        if (was !== by.size > 0) pc.key(code, down ? 1 : 0);
+      }
+      function release() { for (const [code, by] of held) if (by.size) { by.clear(); pc.key(code, 0); } }
+      addEventListener("keydown", (e) => {
+        const code = KEY[e.code];
+        if (code === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.closest("a, button") && (e.code === "Enter" || e.code === "Space")) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        wake();
+        press(code, "key " + e.code, true);
+      });
+      addEventListener("keyup", (e) => { if (KEY[e.code] !== undefined) press(KEY[e.code], "key " + e.code, false); });
+      addEventListener("blur", () => pc && release());
+      document.addEventListener("visibilitychange", () => { if (document.hidden && pc) release(); });
+
+      let padHeld = "";
+      function pad() {
+        const g = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected);
+        if (!g && !padHeld) return;
+        const b = (i) => !!g?.buttons[i]?.pressed, x = g?.axes[0] ?? 0, y = g?.axes[1] ?? 0;
+        const now = [[UP, b(12) || y < -0.4], [DOWN, b(13) || y > 0.4], [LEFT, b(14) || x < -0.4], [RIGHT, b(15) || x > 0.4], [FIRE, b(0) || b(1) || b(2) || b(3) || b(5) || b(7)], [SPACE, b(9)]];
+        const key = now.map((k) => +k[1]).join("");
+        if (key === padHeld) return;
+        padHeld = /1/.test(key) ? key : "";
+        if (padHeld) wake();
+        for (const [code, down] of now) press(code, "pad", down);
+      }
+
+      const stick = $("stick"), knob = stick.firstElementChild;
+      function lean(e) {
+        const r = stick.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+        const on = e.type !== "pointerup" && e.type !== "pointercancel", far = on && Math.hypot(x, y) > 0.22, a = Math.atan2(y, x) / Math.PI * 4;
+        const at = far ? (Math.round(a) + 8) % 8 : -1;       // 0 right, 2 down, 4 left, 6 up
+        press(RIGHT, "stick", [7, 0, 1].includes(at)); press(DOWN, "stick", [1, 2, 3].includes(at));
+        press(LEFT, "stick", [3, 4, 5].includes(at)); press(UP, "stick", [5, 6, 7].includes(at));
+        const d = Math.max(1, Math.hypot(x, y));
+        knob.style.transform = on ? `translate(${x / d * 46}px, ${y / d * 46}px)` : "";
+      }
+      stick.addEventListener("pointerdown", (e) => { wake(); stick.setPointerCapture(e.pointerId); lean(e); });
+      for (const type of ["pointermove", "pointerup", "pointercancel"]) stick.addEventListener(type, (e) => { if (e.type !== "pointermove" || stick.hasPointerCapture(e.pointerId)) lean(e); });
+      $("fire").addEventListener("pointerdown", (e) => { wake(); $("fire").setPointerCapture(e.pointerId); $("fire").classList.add("down"); press(FIRE, "touch", true); });
+      for (const type of ["pointerup", "pointercancel"]) $("fire").addEventListener(type, () => { $("fire").classList.remove("down"); press(FIRE, "touch", false); });
+      $("pad").addEventListener("contextmenu", (e) => e.preventDefault());
+
+      /* ---- the row of keys under the screen ---- */
+      const button = (id, act) => $(id).addEventListener("click", () => { wake(); act(); show(); $("monitor").focus({ preventScroll: true }); });
+      button("pause", () => { paused = !paused; release(); if (paused) audio?.suspend(); else audio?.resume(); });
+      button("sound", () => { muted = !muted; if (gain) gain.gain.value = muted ? 0 : 0.8; });
+      button("speed", () => { clock = clock === BOARD ? FAST : BOARD; pc.clock(clock); marks = []; });
+      button("full", () => { if (document.fullscreenElement) document.exitFullscreen(); else $("monitor").requestFullscreen?.().catch(() => {}); });
+      button("again", () => { start(); paused = false; audio?.resume(); });
+      $("screen").addEventListener("pointerdown", () => { if (pc) { wake(); show(); } });
+      $("language").addEventListener("click", () => {
+        html.lang = html.lang === "en" ? "ja" : "en";
+        try { localStorage.setItem("esp32-pc98-language", html.lang); } catch { /* A private window may forget it */ }
+        show();
+      });
+
+      /* Whole dots where there is room for them, else smooth ones. */
+      function fit() {
+        const room = $("glass").clientWidth, dot = Math.floor(room * devicePixelRatio / 640), width = dot * 640 / devicePixelRatio;
+        const whole = dot >= 1 && width > room * 0.85 && !document.fullscreenElement;
+        $("screen").style.width = whole ? width + "px" : "";
+        $("screen").style.imageRendering = whole ? "pixelated" : "auto";
+      }
+      addEventListener("resize", fit);
+      document.addEventListener("fullscreenchange", fit);
+
+      try { if (localStorage.getItem("esp32-pc98-language") === "ja") html.lang = "ja"; } catch { /* Then in English */ }
+      fit();
+      show();
+      try {
+        if (location.protocol === "file:") throw "file";
+        const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.arrayBuffer(); };
+        const [code, disk] = await Promise.all([get("web/pc98.wasm"), get("games/deeper/DEEPER98.IMG")]);
+        pc = (await WebAssembly.instantiate(code, {})).instance.exports;
+        image = new Uint8Array(disk);
+        start();
+        state = "run";
+        for (const b of document.querySelectorAll("#keys button")) b.disabled = false;
+        if (!$("monitor").requestFullscreen) $("full").hidden = true;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) paused = true;
+        requestAnimationFrame((now) => { last = now; if (paused) { pc.run(600); picture.data.set(bytes(pc.picture(), 640 * 400 * 4)); draw.putImageData(picture, 0, 0); } tick(now); });
+      } catch (error) {
+        if (error !== "file") console.error(error);
+        state = error === "file" ? "file" : "bad";
+      }
+      show();
+    </script>
+  </body>
+</html>

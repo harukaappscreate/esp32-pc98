@@ -1,0 +1,18 @@
+target/
+build/
+third_party/
+roms/
+__pycache__/
+.DS_Store
+# disks of others do not belong here; DEEPER98.IMG is our own
+*.hdi
+*.nhd
+*.fdi
+*.hdm
+*.d88
+*.S98
+*.img
+*.IMG
+!games/deeper/DEEPER98.IMG
+*.bin
+*.elf

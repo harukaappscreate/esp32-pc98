@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<!--
+  Browser controller, live screen viewer, audio player & recorder for esp32-pc98.
+  Copyright (c) 2026 haruka_apps. MIT License.
+
+  Self-contained single-file HTML (no external network requests or libraries).
+  Works in Google Chrome / Microsoft Edge via Web Serial API.
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>esp32-pc98 コントローラー</title>
+<style>
+  :root {
+    --case: #23262b;
+    --panel: #2e3239;
+    --line: #474c56;
+    --ink: #efeee9;
+    --dim: #aab0ba;
+    --accent: #4ecdc4;
+    --lamp: #ff6b4a;
+    --ready: #63d471;
+    --screen: #0c0e12;
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--case); color: var(--ink); line-height: 1.7; font-size: 16px; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 700; }
+  h2 { font-size: 16px; margin: 0 0 12px; font-weight: 700; }
+  p { margin: 0; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 20px; }
+  .state { display: flex; align-items: center; gap: 8px; color: var(--dim); margin-right: auto; }
+  .lamp { width: 10px; height: 10px; border-radius: 50%; background: #5b5f67; flex: none; }
+  .on .lamp { background: var(--ready); }
+  .on { color: var(--ink); }
+  button, select {
+    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 14px; cursor: pointer; min-height: 40px;
+  }
+  button:hover:not(:disabled), select:hover { border-color: var(--dim); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #0a1b1a; font-weight: 700; }
+  button.rec { background: var(--lamp); border-color: var(--lamp); color: #1b0d08; font-weight: 700; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; margin-bottom: 16px; }
+  section button, section select { background: var(--case); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .note { color: var(--dim); font-size: 14px; margin-top: 10px; }
+  label.check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  #screen {
+    display: block; box-sizing: content-box;
+    width: min(640px, calc(100% - 2px)); height: auto; margin: 14px auto 0;
+    background: var(--screen); border: 1px solid var(--line);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  .pad-name { color: var(--dim); font-size: 14px; min-height: 1.6em; margin-bottom: 8px; }
+  svg { display: block; width: 100%; max-width: 300px; margin: 4px auto 12px; }
+  svg .k { fill: var(--case); stroke: var(--line); stroke-width: 2; }
+  svg .k.p { fill: var(--accent); stroke: var(--accent); }
+  svg text { fill: var(--dim); font-size: 13px; text-anchor: middle; font-family: inherit; }
+  .map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .map button { padding: 4px 6px; min-height: 36px; font-size: 14px; }
+  .map button.wait { border-color: var(--lamp); color: var(--lamp); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .head h2 { margin: 0; }
+  pre {
+    margin: 0; background: var(--screen); border-radius: 6px; padding: 12px; height: 220px; overflow: auto;
+    font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .warn { border-color: var(--lamp); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>esp32-pc98 コントローラー</h1>
+    <div class="state" id="state" role="status"><span class="lamp"></span><span id="stateText">基板とつながっていません</span></div>
+    <button class="main" id="connect">基板とつなぐ</button>
+  </div>
+
+  <section class="warn" id="unsupported" hidden>
+    <p>このブラウザーでは基板とつなげません。パソコンの Google Chrome か Microsoft Edge で開いてください。</p>
+  </section>
+
+  <section id="movie">
+    <h2>画面・音・録画</h2>
+    <div class="row">
+      <button id="live" disabled>画面を映す</button>
+      <button id="still" disabled>高画質で写真に保存</button>
+      <button id="rec" disabled>録画を始める</button>
+      <label class="check"><input type="checkbox" id="hear" checked> 音もここで鳴らす</label>
+    </div>
+    <canvas id="screen" width="640" height="400" hidden></canvas>
+    <p class="note" id="movieText">「画面を映す」を押すと、基板からの画面をここに表示します。</p>
+  </section>
+
+  <section>
+    <h2>ゲームパッド</h2>
+    <p class="pad-name" id="padName">パッドをつないで、どれかボタンを押してください。</p>
+    <svg viewBox="0 0 300 130" role="img" aria-label="ゲームパッドの入力状態">
+      <rect class="k" data-k="up" x="62" y="10" width="34" height="38" rx="5"/>
+      <rect class="k" data-k="down" x="62" y="82" width="34" height="38" rx="5"/>
+      <rect class="k" data-k="left" x="24" y="48" width="38" height="34" rx="5"/>
+      <rect class="k" data-k="right" x="96" y="48" width="38" height="34" rx="5"/>
+      <circle class="k" data-k="b" cx="196" cy="76" r="22"/>
+      <circle class="k" data-k="a" cx="252" cy="54" r="22"/>
+      <text x="196" y="116">B (X)</text>
+      <text x="252" y="94">A (Z)</text>
+    </svg>
+    <div class="map" id="padMap"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="padReset" hidden>割り当てを最初に戻す</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>キーボード</h2>
+    <label class="check"><input type="checkbox" id="kbd" checked> このページで押したキーを基板に送る</label>
+    <p class="note">Linux では Enter や文字入力（例：<code>uname -a</code>、<code>free</code>）、DEEPER では 矢印キー / WASD で移動、Z / X / スペースで攻撃・決定、F で FPS 表示の切り替えができます。</p>
+  </section>
+
+  <section>
+    <h2>本体の操作</h2>
+    <div class="row" id="commands"></div>
+  </section>
+
+  <section>
+    <div class="head"><h2>基板からのメッセージ</h2><button id="copy">コピー</button></div>
+    <pre id="log" tabindex="0" aria-label="基板からのメッセージ"></pre>
+    <p class="note">遊んでいる間は、このページを開いたままにしておいてください。</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const RS = "\x1e";
+const GS = "\x1d";
+
+/* ---- PC-9800 scan codes (matches crates/pc98-core/src/bios.rs) ---- */
+const KEY = {
+  Escape: 0x00,
+  Digit1: 0x01, Digit2: 0x02, Digit3: 0x03, Digit4: 0x04, Digit5: 0x05,
+  Digit6: 0x06, Digit7: 0x07, Digit8: 0x08, Digit9: 0x09, Digit0: 0x0A,
+  Minus: 0x0B, Equal: 0x0C, IntlYen: 0x0D, Backspace: 0x0E, Tab: 0x0F,
+  KeyQ: 0x10, KeyW: 0x11, KeyE: 0x12, KeyR: 0x13, KeyT: 0x14,
+  KeyY: 0x15, KeyU: 0x16, KeyI: 0x17, KeyO: 0x18, KeyP: 0x19,
+  BracketLeft: 0x1A, BracketRight: 0x1B, Enter: 0x1C,
+  KeyA: 0x1D, KeyS: 0x1E, KeyD: 0x1F, KeyF: 0x20, KeyG: 0x21,
+  KeyH: 0x22, KeyJ: 0x23, KeyK: 0x24, KeyL: 0x25,
+  Semicolon: 0x26, Quote: 0x27, Backslash: 0x28,
+  KeyZ: 0x29, KeyX: 0x2A, KeyC: 0x2B, KeyV: 0x2C, KeyB: 0x2D,
+  KeyN: 0x2E, KeyM: 0x2F, Comma: 0x30, Period: 0x31, Slash: 0x32,
+  IntlRo: 0x33, Space: 0x34,
+  PageUp: 0x36, PageDown: 0x37, Insert: 0x38, Delete: 0x39,
+  ArrowUp: 0x3A, ArrowLeft: 0x3B, ArrowRight: 0x3C, ArrowDown: 0x3D,
+  Home: 0x3E,
+  F1: 0x62, F2: 0x63, F3: 0x64, F4: 0x65, F5: 0x66,
+  F6: 0x67, F7: 0x68, F8: 0x69, F9: 0x6A, F10: 0x6B,
+  ShiftLeft: 0x70, ShiftRight: 0x70,
+  ControlLeft: 0x74, ControlRight: 0x74,
+};
+
+const PAD_TO_PC98 = { up: 0x3A, down: 0x3D, left: 0x3B, right: 0x3C, a: 0x29, b: 0x2A, start: 0x34, select: 0x00 };
+const PAD_LABELS = { up: "上", down: "下", left: "左", right: "右", a: "A", b: "B" };
+const hex2 = (v) => (v & 0xFF).toString(16).toUpperCase().padStart(2, "0");
+const keyPacket = (code, down) => RS + "K" + hex2(code) + (down ? "1" : "0");
+
+/* ---- storage helper ---- */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("pc98pad." + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pc98pad." + k, JSON.stringify(v)); } catch {} },
+};
+
+/* ---- Web Serial ---- */
+let port = null, writer = null, reader = null, wanted = false, out = "", writing = false;
+const encoder = new TextEncoder();
+
+function setState(on, text) {
+  $("state").classList.toggle("on", on);
+  $("stateText").textContent = text;
+  $("connect").textContent = on ? "切り離す" : "基板とつなぐ";
+  document.querySelectorAll("#commands button, #movie button").forEach((b) => { b.disabled = !on; });
+  if (!on) movieOff();
+}
+
+async function flush() {
+  if (writing || !writer) return;
+  writing = true;
+  const w = writer;
+  try {
+    while (out && w === writer) {
+      const chunk = out;
+      out = "";
+      await w.write(encoder.encode(chunk));
+    }
+  } catch {}
+  writing = false;
+}
+
+function send(s) {
+  if (!writer) return;
+  out += s;
+  flush();
+}
+
+async function openPort(p) {
+  await p.open({ baudRate: 115200, bufferSize: 65536 });
+  port = p;
+  writer = p.writable.getWriter();
+  writing = false;
+  mix.on = false;
+  setState(true, "基板とつながっています");
+  readLoop(p);
+}
+
+async function readLoop(p) {
+  const dec = new TextDecoder();
+  try {
+    reader = p.readable.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytesThisSec += value.length;
+      const text = unmix(value);
+      if (text.length) appendLog(dec.decode(text, { stream: true }));
+    }
+  } catch {}
+  try { reader.releaseLock(); } catch {}
+  await closePort(wanted ? "基板が見えなくなりました。再接続を待っています" : "基板とつながっていません");
+}
+
+async function closePort(msg) {
+  if (!port) return;
+  const p = port;
+  port = null;
+  try { writer.releaseLock(); } catch {}
+  writer = null; reader = null; out = ""; writing = false;
+  heldKeys.clear(); padHeld.clear();
+  try { await p.close(); } catch {}
+  setState(false, msg);
+}
+
+$("connect").addEventListener("click", async () => {
+  $("connect").blur();
+  if (port) {
+    wanted = false;
+    send(releaseAllKeys());
+    await flush();
+    try { await reader.cancel(); } catch {}
+    return;
+  }
+  let p;
+  try {
+    p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303A }] });
+  } catch { return; }
+  try {
+    wanted = true;
+    await openPort(p);
+  } catch {
+    wanted = false;
+    setState(false, "つなげませんでした。ほかのタブやソフトが使用中でないか確認してください");
+  }
+});
+
+/* ---- Log ---- */
+let logText = "";
+function appendLog(s) {
+  const box = $("log");
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 24;
+  logText = (logText + s.replace(/\r/g, "")).slice(-50000);
+  box.textContent = logText;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+$("copy").addEventListener("click", async () => {
+  $("copy").blur();
+  try {
+    await navigator.clipboard.writeText(logText);
+    $("copy").textContent = "コピーしました";
+  } catch {
+    getSelection().selectAllChildren($("log"));
+    $("copy").textContent = "⌘C でコピー";
+  }
+  setTimeout(() => { $("copy").textContent = "コピー"; }, 1800);
+});
+
+/* ---- Wire framing & RLE16 decoder (matches crates/pc98-core/src/wire.rs) ---- */
+const CHUNK_MAX = 16384;
+const mix = { on: false, n: 0, wire: new Uint8Array(CHUNK_MAX) };
+let brokenChunks = 0;
+
+function unmix(data) {
+  const text = [];
+  for (let i = 0; i < data.length;) {
+    if (!mix.on) {
+      let j = data.indexOf(0x1E, i);
+      if (j < 0) j = data.length;
+      else mix.on = true;
+      for (; i < j; i++) text.push(data[i]);
+      i++;
+      mix.n = 0;
+      continue;
+    }
+    const c = data[i++];
+    if (c === 0x1D) {
+      mix.on = false;
+      const body = unwire(mix.wire, mix.n);
+      if (body) handleChunk(body[0], body[1], body.subarray(2));
+      else brokenChunks++;
+    } else if (c === 0x1E || mix.n === CHUNK_MAX) {
+      brokenChunks++;
+      mix.on = c === 0x1E;
+      mix.n = 0;
+    } else {
+      mix.wire[mix.n++] = c;
+    }
+  }
+  return Uint8Array.from(text);
+}
+
+function unwire(w, n) {
+  const b = new Uint8Array(n);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    let c = w[i];
+    if (c === 0x7D) {
+      if (++i >= n) return null;
+      const d = w[i];
+      if (d < 0x40 || d > 0x62) return null;
+      c = d < 0x60 ? (d & 0x1F) : [0x7F, 0xFF, 0x7D][d - 0x60];
+    }
+    b[k++] = c ^ 0x20;
+  }
+  if (k < 4) return null;
+  let sum = 0;
+  for (let i = 0; i < k - 2; i++) {
+    sum = (((sum << 1) | (sum >>> 15)) + b[i]) & 0xFFFF;
+  }
+  return sum === (b[k - 2] | (b[k - 1] << 8)) ? b.subarray(0, k - 2) : null;
+}
+
+/* ---- Built-in PC-98 8x16 ANK font (extracted from crates/pc98-core/src/font.rs) ---- */
+const ASCII_8X16_B64 = "AAAAAAAAAAAAAAAAAAAAAAAAGDw8PBgYGAAYGAAAAAAAZmZmJAAAAAAAAAAAAAAAAAAkJH4kJCR+JCQAAAAAAAAYPmBgPAYGBnwYAAAAAAAAAGJmDBgYMGZGAAAAAAAAAAA4bGw4dtzMzHYAAAAAAAAYGBgwAAAAAAAAAAAAAAAADBgwMDAwMDAYDAAAAAAAADAYDAwMDAwMGDAAAAAAAAAAAGY8/zxmAAAAAAAAAAAAAAAYGH4YGAAAAAAAAAAAAAAAAAAAAAAAGBgYMAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAGBgAAAAAAAACBgwYGDBgQAAAAAAAAAAAPGZudmZmZmY8AAAAAAAAABg4eBgYGBgYfgAAAAAAAAA8ZgYMGDBgZn4AAAAAAAAAPGYGHAYGBmY8AAAAAAAAAAwcPGxsfgwMHgAAAAAAAAB+YGB8BgYGZjwAAAAAAAAAHDBgfGZmZmY8AAAAAAAAAH5mBgwYGBgYGAAAAAAAAAA8ZmY8ZmZmZjwAAAAAAAAAPGZmZj4GDBgwAAAAAAAAAAAAGBgAAAAYGAAAAAAAAAAAABgYAAAAGBgwAAAAAAAABgwYMGAwGAwGAAAAAAAAAAAAfgAAfgAAAAAAAAAAAABgMBgMBgwYMGAAAAAAAAAAPGYGDBgYABgYAAAAAAAAADxmbmpuYGA8AAAAAAAAAAAYPGZmZn5mZmYAAAAAAAAAfGZmfGZmZmZ8AAAAAAAAADxmYGBgYGBmPAAAAAAAAAB4bGZmZmZmbHgAAAAAAAAAfmBgfGBgYGB+AAAAAAAAAH5gYHxgYGBgYAAAAAAAAAA8ZmBgbmZmZj4AAAAAAAAAZmZmfmZmZmZmAAAAAAAAADwYGBgYGBgYPAAAAAAAAAAeDAwMDAxsbDgAAAAAAAAAZmx4cHhsZmZmAAAAAAAAAGBgYGBgYGBgfgAAAAAAAABjd39rY2NjY2MAAAAAAAAAZnZ+fm5mZmZmAAAAAAAAADxmZmZmZmZmPAAAAAAAAAB8ZmZmfGBgYGAAAAAAAAAAPGZmZmZubDYDAAAAAAAAAHxmZnxsZmZmZgAAAAAAAAA8ZmA4DAYGZjwAAAAAAAAAfhgYGBgYGBgYAAAAAAAAAGZmZmZmZmZmPAAAAAAAAABmZmZmZmY8PBgAAAAAAAAAY2NjY2t/d2NjAAAAAAAAAGZmPBgYPGZmZgAAAAAAAABmZmY8GBgYGBgAAAAAAAAAfgYMGDBgYGZ+AAAAAAAAPDAwMDAwMDAwPAAAAAAAAABAYDAYGAwGAgAAAAAAAAA8DAwMDAwMDAw8AAAAAAAAGDxmQgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAwGAwAAAAAAAAAAAAAAAAAAAAAPAY+ZmZmPgAAAAAAAABgYHxmZmZmZnwAAAAAAAAAAAA8ZmBgYGY8AAAAAAAAAAYGPmZmZmZmPgAAAAAAAAAAADxmfmBgZjwAAAAAAAAAHDYwfDAwMDAwAAAAAAAAAAAAPmZmZj4GBmY8AAAAAABgYHxmZmZmZmYAAAAAAAAAGAA4GBgYGBg8AAAAAAAAAAwAHAwMDAwMbGw4AAAAAABgYGZseHhsZmYAAAAAAAAAOBgYGBgYGBg8AAAAAAAAAAAAdn9ra2tjYwAAAAAAAAAAAHxmZmZmZmYAAAAAAAAAAAA8ZmZmZmY8AAAAAAAAAAAAfGZmZnxgYGBgAAAAAAAAAD5mZmY+BgYGBgAAAAAAAAB8ZmBgYGBgAAAAAAAAAAAAPmA8BgZmPAAAAAAAAAAwMHwwMDAwNhwAAAAAAAAAAABmZmZmZmY+AAAAAAAAAAAAZmZmZjw8GAAAAAAAAAAAAGNja2t/d2MAAAAAAAAAAABmPBgYPGZmAAAAAAAAAAAAZmZmZj4GBmY8AAAAAAAAAH4MGDBgYH4AAAAAAAAOGBgYcBgYGBgOAAAAAAAAGBgYGBgYGBgYGAAAAAAAAHAYGBgOGBgYGHAAAAAAAAAAAAAyTAAAAAAAAAAAAAA=";
+const FONT_ASCII = Uint8Array.from(atob(ASCII_8X16_B64), (c) => c.charCodeAt(0));
+const PC98_PAL8_RGB = [
+  [0, 0, 0], [0, 0, 255], [255, 0, 0], [255, 0, 255],
+  [0, 255, 0], [0, 255, 255], [255, 255, 0], [255, 255, 255],
+];
+function fontAnkRow(ch, row) {
+  if (ch >= 0x20 && ch <= 0x7E) return FONT_ASCII[(ch - 0x20) * 16 + row];
+  if (ch === 0x85) return 0x18;
+  if (ch === 0x86) return (row === 7 || row === 8) ? 0xFF : 0x00;
+  if (ch === 0x88) return (row === 7 || row === 8) ? 0x1F : (row > 8 ? 0x18 : 0x00);
+  if (ch === 0x89) return (row === 7 || row === 8) ? 0xF8 : (row > 8 ? 0x18 : 0x00);
+  if (ch === 0x8A) return (row === 7 || row === 8) ? 0x1F : (row < 7 ? 0x18 : 0x00);
+  if (ch === 0x8B) return (row === 7 || row === 8) ? 0xF8 : (row < 7 ? 0x18 : 0x00);
+  if (ch === 0x00) return 0x00;
+  return (row >= 2 && row < 14) ? 0x42 : 0x00;
+}
+function joinChunks(chunks) {
+  let totalBytes = 0;
+  for (const c of chunks) totalBytes += c.length;
+  const buf = new Uint8Array(totalBytes);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.length; }
+  return buf;
+}
+function rgb565ToRgb(px) {
+  const r5 = (px >> 11) & 31, g6 = (px >> 5) & 63, b5 = px & 31;
+  return [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)];
+}
+
+function decodeRle16ToRgba(chunks, w, h) {
+  const total = w * h;
+  const rgba = new Uint8ClampedArray(total * 4);
+  const rle = joinChunks(chunks);
+
+  let src = 0, out = 0;
+  while (src < rle.length && out < total) {
+    const ctrl = rle[src++];
+    if (ctrl < 128) {
+      const count = ctrl + 1;
+      for (let i = 0; i < count && src + 1 < rle.length && out < total; i++) {
+        const px = rle[src] | (rle[src + 1] << 8);
+        src += 2;
+        const p = out * 4;
+        const r5 = (px >> 11) & 31, g6 = (px >> 5) & 63, b5 = px & 31;
+        rgba[p]     = (r5 << 3) | (r5 >> 2);
+        rgba[p + 1] = (g6 << 2) | (g6 >> 4);
+        rgba[p + 2] = (b5 << 3) | (b5 >> 2);
+        rgba[p + 3] = 255;
+        out++;
+      }
+    } else {
+      const count = (ctrl - 128) + 2;
+      if (src + 1 >= rle.length) break;
+      const px = rle[src] | (rle[src + 1] << 8);
+      src += 2;
+      const r5 = (px >> 11) & 31, g6 = (px >> 5) & 63, b5 = px & 31;
+      const r = (r5 << 3) | (r5 >> 2);
+      const g = (g6 << 2) | (g6 >> 4);
+      const b = (b5 << 3) | (b5 >> 2);
+      for (let i = 0; i < count && out < total; i++) {
+        const p = out * 4;
+        rgba[p] = r; rgba[p + 1] = g; rgba[p + 2] = b; rgba[p + 3] = 255;
+        out++;
+      }
+    }
+  }
+  return out === total ? rgba : null;
+}
+
+function decodeTextToRgba(chunks) {
+  const data = joinChunks(chunks);
+  if (data.length < 7) return null;
+  const bg565 = data[0] | (data[1] << 8);
+  const [br, bg, bb] = rgb565ToRgb(bg565);
+  const flags = data[2];
+  const dispOn = (flags & 1) !== 0;
+  const blinkOn = (flags & 2) !== 0;
+  const curVis = (flags & 4) !== 0;
+  const curCol = data[3], curRow = data[4], curStart = data[5], curEnd = data[6];
+
+  const cells = new Uint16Array(2000);
+  let src = 7, out = 0;
+  while (src < data.length && out < 2000) {
+    const ctrl = data[src++];
+    if (ctrl < 128) {
+      const count = ctrl + 1;
+      for (let i = 0; i < count && src + 1 < data.length && out < 2000; i++) {
+        cells[out++] = data[src] | (data[src + 1] << 8);
+        src += 2;
+      }
+    } else {
+      const count = (ctrl - 128) + 2;
+      if (src + 1 >= data.length) break;
+      const val = data[src] | (data[src + 1] << 8);
+      src += 2;
+      for (let i = 0; i < count && out < 2000; i++) cells[out++] = val;
+    }
+  }
+  if (out !== 2000) return null;
+
+  const rgba = new Uint8ClampedArray(640 * 400 * 4);
+  for (let i = 0; i < 640 * 400; i++) {
+    const p = i * 4;
+    rgba[p] = br; rgba[p + 1] = bg; rgba[p + 2] = bb; rgba[p + 3] = 255;
+  }
+  if (!dispOn) return rgba;
+
+  for (let row = 0; row < 25; row++) {
+    for (let col = 0; col < 80; col++) {
+      const cell = cells[row * 80 + col];
+      const ch = cell & 0xFF;
+      const attr = (cell >> 8) & 0xFF;
+      const visible = (attr & 0x01) !== 0;
+      const blink = (attr & 0x02) !== 0;
+      const reverse = (attr & 0x04) !== 0;
+      const underline = (attr & 0x08) !== 0;
+      const vline = (attr & 0x10) !== 0;
+      const cIdx = (((attr >> 7) & 1) << 2) | (((attr >> 6) & 1) << 1) | ((attr >> 5) & 1);
+      const [fr, fg, fb] = PC98_PAL8_RGB[cIdx];
+      const curCell = curVis && row === curRow && col === curCol;
+      const pxX = col * 8;
+      const pyBase = row * 16;
+
+      for (let gy = 0; gy < 16; gy++) {
+        let bits = (!visible || (blink && !blinkOn)) ? 0 : fontAnkRow(ch, gy);
+        if (underline && gy === 15) bits = 0xFF;
+        if (vline) bits |= 0x80;
+        const curHere = curCell && gy >= curStart && gy <= curEnd;
+        const opaqueBg = reverse || curHere;
+        if (reverse) bits = (~bits) & 0xFF;
+        if (curHere) bits = (~bits) & 0xFF;
+        if (bits === 0 && !opaqueBg) continue;
+        const lineOff = ((pyBase + gy) * 640 + pxX) * 4;
+        for (let b = 0; b < 8; b++) {
+          const p = lineOff + b * 4;
+          if ((bits & (0x80 >> b)) !== 0) {
+            rgba[p] = fr; rgba[p + 1] = fg; rgba[p + 2] = fb;
+          } else if (opaqueBg) {
+            rgba[p] = 0; rgba[p + 1] = 0; rgba[p + 2] = 0;
+          }
+        }
+      }
+    }
+  }
+  return rgba;
+}
+
+function decodePal8ToRgba(chunks, w, h) {
+  const data = joinChunks(chunks);
+  if (data.length < 512) return null;
+  const palR = new Uint8Array(256), palG = new Uint8Array(256), palB = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const px = data[i * 2] | (data[i * 2 + 1] << 8);
+    const [r, g, b] = rgb565ToRgb(px);
+    palR[i] = r; palG[i] = g; palB[i] = b;
+  }
+  const total = w * h;
+  const rgba = new Uint8ClampedArray(total * 4);
+  let src = 512, out = 0;
+  while (src < data.length && out < total) {
+    const ctrl = data[src++];
+    if (ctrl < 128) {
+      const count = ctrl + 1;
+      for (let i = 0; i < count && src < data.length && out < total; i++) {
+        const idx = data[src++];
+        const p = out * 4;
+        rgba[p] = palR[idx]; rgba[p + 1] = palG[idx]; rgba[p + 2] = palB[idx]; rgba[p + 3] = 255;
+        out++;
+      }
+    } else {
+      const count = (ctrl - 128) + 2;
+      if (src >= data.length) break;
+      const idx = data[src++];
+      const r = palR[idx], g = palG[idx], b = palB[idx];
+      for (let i = 0; i < count && out < total; i++) {
+        const p = out * 4;
+        rgba[p] = r; rgba[p + 1] = g; rgba[p + 2] = b; rgba[p + 3] = 255;
+        out++;
+      }
+    }
+  }
+  return out === total ? rgba : null;
+}
+
+function decodePal8V2ToRgba(chunks, w, h) {
+  const data = joinChunks(chunks);
+  if (data.length < 512 || (w & 1) !== 0) return null;
+  const palR = new Uint8Array(256), palG = new Uint8Array(256), palB = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const px = data[i * 2] | (data[i * 2 + 1] << 8);
+    const [r, g, b] = rgb565ToRgb(px);
+    palR[i] = r; palG[i] = g; palB[i] = b;
+  }
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  const prevRow = new Uint8Array(w);
+  const curRow = new Uint8Array(w);
+  const hw = w >> 1;
+  let src = 512;
+  for (let y = 0; y < h; y++) {
+    if (src >= data.length) return null;
+    const mode = data[src++];
+    if (mode === 0) {
+      if (y === 0) return null;
+      curRow.set(prevRow);
+    } else if (mode === 1) {
+      let out = 0;
+      while (out < w && src < data.length) {
+        const ctrl = data[src++];
+        if (ctrl < 128) {
+          const count = ctrl + 1;
+          for (let i = 0; i < count && src < data.length && out < w; i++) curRow[out++] = data[src++];
+        } else {
+          const count = (ctrl - 128) + 2;
+          if (src >= data.length) return null;
+          const idx = data[src++];
+          for (let i = 0; i < count && out < w; i++) curRow[out++] = idx;
+        }
+      }
+      if (out !== w) return null;
+    } else if (mode === 2) {
+      let out = 0;
+      while (out < hw && src < data.length) {
+        const ctrl = data[src++];
+        if (ctrl < 128) {
+          const count = ctrl + 1;
+          for (let i = 0; i < count && src < data.length && out < hw; i++) {
+            const idx = data[src++];
+            const p = out << 1;
+            curRow[p] = idx; curRow[p + 1] = idx;
+            out++;
+          }
+        } else {
+          const count = (ctrl - 128) + 2;
+          if (src >= data.length) return null;
+          const idx = data[src++];
+          for (let i = 0; i < count && out < hw; i++) {
+            const p = out << 1;
+            curRow[p] = idx; curRow[p + 1] = idx;
+            out++;
+          }
+        }
+      }
+      if (out !== hw) return null;
+    } else {
+      return null;
+    }
+    const base = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      const idx = curRow[x];
+      const p = base + (x << 2);
+      rgba[p] = palR[idx]; rgba[p + 1] = palG[idx]; rgba[p + 2] = palB[idx]; rgba[p + 3] = 255;
+    }
+    prevRow.set(curRow);
+  }
+  return rgba;
+}
+
+/* ---- Video frame assembly & rendering ---- */
+let frameFmt = 1, frameW = 0, frameH = 0, frameChunks = [], frameValid = false;
+let live = false, wantStill = false, hasLiveFrame = false, statusHoldUntil = 0;
+let framesThisSec = 0, bytesThisSec = 0;
+const tmpCanvas = document.createElement("canvas");
+function showMovieNotice(msg, holdMs = 4000) {
+  $("movieText").textContent = msg;
+  statusHoldUntil = performance.now() + holdMs;
+}
+
+function handleChunk(kind, _serial, payload) {
+  if (kind === 0x41) { // 'A' audio
+    playAudioChunk(payload);
+    return;
+  }
+  if (kind === 0x42) { // 'B' begin frame
+    if (payload.length < 9 || payload[0] < 1 || payload[0] > 4) {
+      frameValid = false;
+      return;
+    }
+    const v = new DataView(payload.buffer, payload.byteOffset, payload.length);
+    frameFmt = payload[0];
+    frameW = v.getUint16(1, true);
+    frameH = v.getUint16(3, true);
+    frameChunks = [];
+    frameValid = (frameW > 0 && frameH > 0);
+    return;
+  }
+  if (kind === 0x44) { // 'D' data
+    if (frameValid) frameChunks.push(payload.slice());
+    return;
+  }
+  if (kind === 0x45) { // 'E' end frame
+    if (!frameValid) return;
+    frameValid = false;
+    const rgba = frameFmt === 2
+      ? decodeTextToRgba(frameChunks)
+      : frameFmt === 3
+        ? decodePal8ToRgba(frameChunks, frameW, frameH)
+        : frameFmt === 4
+          ? decodePal8V2ToRgba(frameChunks, frameW, frameH)
+          : decodeRle16ToRgba(frameChunks, frameW, frameH);
+    frameChunks = [];
+    if (!rgba) { brokenChunks++; return; }
+    if (wantStill && frameW === 640 && frameH === 400) {
+      wantStill = false;
+      savePng(rgba, frameW, frameH);
+    }
+    if (live) {
+      drawToScreen(rgba, frameW, frameH);
+      framesThisSec++;
+    }
+  }
+}
+
+function drawToScreen(rgba, w, h) {
+  const canvas = $("screen");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (w === canvas.width && h === canvas.height) {
+    ctx.putImageData(new ImageData(rgba, w, h), 0, 0);
+    hasLiveFrame = true;
+    return;
+  }
+  if (tmpCanvas.width !== w || tmpCanvas.height !== h) {
+    tmpCanvas.width = w;
+    tmpCanvas.height = h;
+  }
+  tmpCanvas.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tmpCanvas, 0, 0, canvas.width, canvas.height);
+  hasLiveFrame = true;
+}
+
+function fileName(ext) {
+  const d = new Date(), two = (n) => String(n).padStart(2, "0");
+  return `pc98_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext}`;
+}
+function downloadBlob(blob, ext) {
+  const a = document.createElement("a");
+  a.style.display = "none";
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName(ext);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return a.download;
+}
+function savePng(rgba, w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+  c.toBlob((blob) => {
+    if (!blob) return;
+    showMovieNotice(`写真を保存しました：${downloadBlob(blob, "png")}（${w}×${h}）`, 4000);
+  }, "image/png");
+}
+
+/* ---- Live Audio (32 kHz -> 48 kHz Web Audio) & Recording ---- */
+const LEAD_SEC = 0.06;
+let sound = null;
+function openSound() {
+  if (sound) return sound;
+  const ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+  const recDest = ctx.createMediaStreamDestination();
+  const gain = ctx.createGain();
+  gain.connect(ctx.destination);
+  const quiet = ctx.createConstantSource();
+  quiet.offset.value = 0;
+  quiet.connect(recDest);
+  quiet.start();
+  ctx.resume();
+  sound = { ctx, recDest, gain, base: null, last: 0, lastEnd: -1, prevL: 0, prevR: 0 };
+  updateGain();
+  return sound;
+}
+function updateGain() {
+  if (sound) sound.gain.gain.value = $("hear").checked ? 1 : 0;
+}
+function closeSound() {
+  if (!sound || (live && ($("hear").checked || rec))) return;
+  sound.ctx.close();
+  sound = null;
+}
+function playAudioChunk(b) {
+  if (!sound || b.length < 14) return;
+  const v = new DataView(b.buffer, b.byteOffset, b.length);
+  const first = v.getUint32(0, true);
+  const rate = v.getUint16(8, true);
+  const n = (b.length - 10) >> 2;
+  if (rate !== 32000 || n === 0) return;
+
+  const s = sound;
+  if (s.ctx.state === "suspended") s.ctx.resume();
+  const now = s.ctx.currentTime * 48000;
+  let at = s.base === null ? -1 : s.base + first * 1.5;
+  if (at < now + 48 || at > now + 9600) {
+    at = Math.round(now + LEAD_SEC * 48000);
+    s.base = at - first * 1.5;
+  }
+  const hasPrev = s.lastEnd === first;
+  const prev = [s.prevL, s.prevR];
+  const outLen = Math.floor(n * 1.5);
+  const buf = s.ctx.createBuffer(2, outLen, 48000);
+  for (let ch = 0; ch < 2; ch++) {
+    const y = buf.getChannelData(ch);
+    const prevS = hasPrev ? prev[ch] : v.getInt16(10 + ch * 2, true) / 32768;
+    for (let k = 0; k < outLen; k++) {
+      const pos = k * (2 / 3);
+      const i0 = Math.floor(pos);
+      const frac = pos - i0;
+      const a0 = i0 === 0 && hasPrev ? prevS : v.getInt16(10 + (i0 - (hasPrev ? 1 : 0)) * 4 + ch * 2, true) / 32768;
+      const i1 = i0 + (hasPrev ? 0 : 1);
+      const a1 = v.getInt16(10 + Math.min(i1, n - 1) * 4 + ch * 2, true) / 32768;
+      y[k] = a0 + (a1 - a0) * frac;
+    }
+  }
+  s.prevL = v.getInt16(10 + (n - 1) * 4, true) / 32768;
+  s.prevR = v.getInt16(10 + (n - 1) * 4 + 2, true) / 32768;
+  s.lastEnd = (first + n) >>> 0;
+  const node = s.ctx.createBufferSource();
+  node.buffer = buf;
+  node.connect(s.recDest);
+  node.connect(s.gain);
+  node.start(at / 48000);
+  s.last = performance.now();
+}
+
+const sendVideoCmd = (cmd) => send(RS + "V" + cmd + (($("hear").checked || !!rec) ? "1" : "0") + "0");
+let rec = null;
+
+function setLive(on) {
+  live = on;
+  $("screen").hidden = !on;
+  $("live").textContent = on ? "映すのをやめる" : "画面を映す";
+  if (on) {
+    if ($("hear").checked) openSound();
+    sendVideoCmd("2");
+  } else {
+    hasLiveFrame = false;
+    sendVideoCmd("0");
+    closeSound();
+  }
+}
+function movieOff() {
+  if (rec) stopRec();
+  live = false;
+  wantStill = false;
+  hasLiveFrame = false;
+  $("screen").hidden = true;
+  $("live").textContent = "画面を映す";
+  closeSound();
+}
+
+$("live").addEventListener("click", () => {
+  $("live").blur();
+  if (rec) stopRec();
+  setLive(!live);
+  if (!live) $("movieText").textContent = "映すのをやめました。";
+});
+$("still").addEventListener("click", () => {
+  $("still").blur();
+  if (live && hasLiveFrame) {
+    const c = $("screen");
+    c.toBlob((blob) => {
+      if (!blob) return;
+      showMovieNotice(`写真を保存しました：${downloadBlob(blob, "png")}（${c.width}×${c.height}）`, 4000);
+    }, "image/png");
+    return;
+  }
+  wantStill = true;
+  showMovieNotice("高画質（640×400）の写真を受け取っています…", 5000);
+  sendVideoCmd("3");
+});
+$("hear").addEventListener("change", () => {
+  $("hear").blur();
+  if ($("hear").checked && live) openSound();
+  updateGain();
+  if (live) sendVideoCmd("1");
+  closeSound();
+});
+
+const REC_TYPES = [
+  "video/mp4;codecs=avc1.64002A,mp4a.40.2",
+  "video/mp4",
+  "video/webm;codecs=vp9,opus",
+  "video/webm",
+];
+function startRec() {
+  const s = openSound();
+  if (!live) setLive(true);
+  const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const stream = $("screen").captureStream(30);
+  s.recDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  const parts = [];
+  mr.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  mr.onstop = () => {
+    stream.getVideoTracks().forEach((t) => t.stop());
+    const ext = (mr.mimeType || type).includes("mp4") ? "mp4" : "webm";
+    const name = downloadBlob(new Blob(parts, { type: (mr.mimeType || type).split(";")[0] }), ext);
+    showMovieNotice(`動画を保存しました：${name}`, 4000);
+  };
+  mr.start(1000);
+  rec = mr;
+  $("rec").textContent = "録画を止めて保存";
+  $("rec").classList.add("rec");
+  sendVideoCmd("1");
+}
+function stopRec() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  if (r.state !== "inactive") r.stop();
+  $("rec").textContent = "録画を始める";
+  $("rec").classList.remove("rec");
+  if (live) sendVideoCmd("1");
+  setTimeout(closeSound, 400);
+}
+$("rec").addEventListener("click", () => { $("rec").blur(); if (rec) stopRec(); else startRec(); });
+
+setInterval(() => {
+  if (!live || !port) return;
+  sendVideoCmd("1");
+  const kb = Math.round(bytesThisSec / 1024);
+  const txt = rec
+    ? `録画中　1秒に ${framesThisSec} 枚（${kb} KB/s）`
+    : `画面を表示中　1秒に ${framesThisSec} 枚（${kb} KB/s）${brokenChunks ? `　欠け ${brokenChunks}` : ""}`;
+  if (performance.now() >= statusHoldUntil) {
+    $("movieText").textContent = txt;
+  }
+  framesThisSec = 0;
+  bytesThisSec = 0;
+}, 1000);
+
+/* ---- Board control buttons ---- */
+[
+  ["Linux 7.2 を起動", "0"],
+  ["DEEPERを起動", "1"],
+  ["フロッピーを起動", "2"],
+  ["256色デモを起動", "3"],
+  ["ピポッ！を見る", "p"],
+  ["早送り (ふつう/最高速)", "t"],
+  ["CPU を速くする (8MHz/おまかせ)", "c"],
+  ["状態を表示", "s"],
+  ["リセット", "r", "いまの画面をリセットします。よいですか？"],
+  ["書き込みモード", "b", "ファームウェアを書き込むモードに切り替えます。よいですか？"],
+].forEach(([label, cmd, confirmMsg]) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.disabled = true;
+  b.addEventListener("click", () => {
+    b.blur();
+    if (confirmMsg && !confirm(confirmMsg)) return;
+    if (cmd === "b") wanted = false;
+    send(GS + cmd);
+  });
+  $("commands").append(b);
+});
+
+/* ---- Keyboard ---- */
+const heldKeys = new Set();
+function releaseAllKeys() {
+  let s = "";
+  for (const code of heldKeys) s += keyPacket(code, false);
+  for (const code of padHeld) s += keyPacket(code, false);
+  heldKeys.clear();
+  padHeld.clear();
+  return s;
+}
+addEventListener("keydown", (e) => {
+  const code = KEY[e.code];
+  if (code === undefined || e.metaKey || !$("kbd").checked || !writer) return;
+  if (document.activeElement instanceof HTMLSelectElement) return;
+  e.preventDefault();
+  if (!heldKeys.has(code)) {
+    heldKeys.add(code);
+    send(keyPacket(code, true));
+  }
+});
+addEventListener("keyup", (e) => {
+  const code = KEY[e.code];
+  if (code === undefined || !heldKeys.has(code)) return;
+  e.preventDefault();
+  heldKeys.delete(code);
+  send(keyPacket(code, false));
+});
+addEventListener("blur", () => send(releaseAllKeys()));
+
+/* ---- Gamepad mapped to PC-98 keys ---- */
+const DEFAULTS = { up: ["b12", "a1-"], down: ["b13", "a1+"], left: ["b14", "a0-"], right: ["b15", "a0+"], a: ["b1", "b3", "b5"], b: ["b0", "b2", "b4"] };
+const XBOX = { ...DEFAULTS, a: ["b0", "b2", "b5"], b: ["b1", "b3", "b4"] };
+const customMap = store.get("map", {});
+let padId = "", captureKey = null, captureRest = null;
+const padHeld = new Set();
+
+Object.keys(PAD_LABELS).forEach((k) => {
+  const b = document.createElement("button");
+  b.dataset.k = k;
+  b.addEventListener("click", () => {
+    b.blur();
+    captureKey = captureKey === k ? null : k;
+    captureRest = null;
+    drawPadMap();
+  });
+  $("padMap").append(b);
+});
+$("padReset").addEventListener("click", () => {
+  delete customMap[padId];
+  store.set("map", customMap);
+  captureKey = null;
+  drawPadMap();
+});
+function drawPadMap() {
+  $("padMap").querySelectorAll("button").forEach((b) => {
+    const k = b.dataset.k;
+    const on = captureKey === k;
+    b.classList.toggle("wait", on);
+    b.textContent = on ? "ボタンを押す" : `${PAD_LABELS[k]}を変える`;
+    b.disabled = !padId;
+  });
+  $("padReset").hidden = !customMap[padId];
+}
+function padActive(g, s) {
+  const i = parseInt(s.slice(1), 10);
+  if (s[0] === "b") return !!g.buttons[i] && g.buttons[i].pressed;
+  const v = g.axes[i] ?? 0;
+  return s.endsWith("-") ? v < -0.5 : (v > 0.5 && v <= 1.01);
+}
+function pollPad() {
+  if (!navigator.getGamepads) return;
+  const g = [...navigator.getGamepads()].find((p) => p && p.connected);
+  const id = g ? g.id : "";
+  if (id !== padId) {
+    padId = id;
+    captureKey = null;
+    $("padName").textContent = g ? g.id : "パッドをつないで、どれかボタンを押してください。";
+    drawPadMap();
+  }
+  const next = new Set();
+  if (g) {
+    if (captureKey) {
+      const now = [
+        ...g.buttons.map((b, i) => (b.pressed ? "b" + i : null)),
+        ...g.axes.map((v, i) => (Math.abs(v) > 0.7 && Math.abs(v) <= 1.01 ? "a" + i + (v < 0 ? "-" : "+") : null)),
+      ].filter(Boolean);
+      if (!captureRest) {
+        captureRest = now;
+      } else {
+        const hit = now.find((s) => !captureRest.includes(s));
+        if (hit) {
+          (customMap[g.id] ??= {})[captureKey] = hit;
+          store.set("map", customMap);
+          captureKey = null;
+          drawPadMap();
+        }
+      }
+      return;
+    }
+    const defs = g.mapping !== "standard" ? { up: ["a1-"], down: ["a1+"], left: ["a0-"], right: ["a0+"], a: ["b0", "b2"], b: ["b1", "b3"] }
+      : /xbox|xinput|045e/i.test(g.id) ? XBOX : DEFAULTS;
+    for (const k of Object.keys(PAD_LABELS)) {
+      const srcs = customMap[g.id]?.[k] ? [customMap[g.id][k]] : defs[k];
+      const on = srcs.some((s) => padActive(g, s));
+      document.querySelector(`[data-k="${k}"].k`)?.classList.toggle("p", on);
+      if (on) next.add(PAD_TO_PC98[k]);
+    }
+    if (g.mapping === "standard") {
+      if (g.buttons[9]?.pressed) next.add(PAD_TO_PC98.start);
+      if (g.buttons[8]?.pressed) next.add(PAD_TO_PC98.select);
+    }
+  } else {
+    document.querySelectorAll(".k.p").forEach((el) => el.classList.remove("p"));
+  }
+  if (!writer) return;
+  let s = "";
+  for (const code of padHeld) if (!next.has(code)) s += keyPacket(code, false);
+  for (const code of next) if (!padHeld.has(code)) s += keyPacket(code, true);
+  padHeld.clear();
+  for (const code of next) padHeld.add(code);
+  if (s) send(s);
+}
+
+/* ---- Startup ---- */
+drawPadMap();
+setState(false, "基板とつながっていません");
+if (!("serial" in navigator)) {
+  $("unsupported").hidden = false;
+  $("connect").disabled = true;
+} else {
+  navigator.serial.addEventListener("connect", async (e) => {
+    if (!wanted || port) return;
+    await new Promise((r) => setTimeout(r, 500));
+    try { await openPort(e.target); } catch {}
+  });
+}
+if (navigator.getGamepads) setInterval(pollPad, 16);
+</script>
+</body>
+</html>

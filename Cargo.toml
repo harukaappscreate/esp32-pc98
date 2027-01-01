@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/i386", "crates/pc98-core", "crates/pc98-flashfs", "crates/pc98-pc", "crates/pc98-web"]
+exclude = ["firmware/esp32s3"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["haruka_apps"]
+
+[profile.release]
+opt-level = 3
+debug = 1
+codegen-units = 1
+lto = "thin"
+
+[profile.dev]
+opt-level = 1
+
+# For the web page: crates/pc98-web
+[profile.wasm]
+inherits = "release"
+lto = "fat"
+panic = "abort"
+strip = true

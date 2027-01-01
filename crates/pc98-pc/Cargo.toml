@@ -1,0 +1,11 @@
+[package]
+name = "pc98-pc"
+description = "Mac/PC headless frontend for the PC-9800 emulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+i386 = { path = "../i386", features = ["profile"] }
+pc98-core = { path = "../pc98-core", features = ["profile"] }

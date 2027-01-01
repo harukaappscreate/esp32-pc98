@@ -1,0 +1,40 @@
+[package]
+name = "pc98-esp32s3"
+description = "PC-9800/9821 emulator firmware for ESP32-S3 (N16R8) with ILI9341 LCD and USB browser view"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["haruka_apps"]
+
+[[bin]]
+name = "pc98-esp32s3"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { version = "~1.2.2", features = ["esp32s3", "log-04", "unstable"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32s3", "log-04"] }
+esp-storage = { version = "0.10.0", features = ["esp32s3"] }
+esp-alloc = { version = "0.11.0", features = ["esp32s3"] }
+esp-println = { version = "0.18.0", default-features = false, features = ["esp32s3", "jtag-serial", "critical-section"] }
+log = "0.4.27"
+critical-section = "1.2.0"
+embassy-usb-driver = "0.2.2"
+
+i386 = { path = "../../crates/i386" }
+pc98-core = { path = "../../crates/pc98-core" }
+pc98-flashfs = { path = "../../crates/pc98-flashfs" }
+
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = "fat"
+opt-level = 3
+
+[patch.crates-io]
+# Fix split global_asm! in Reset (rustc does not guarantee ordering of separate items).
+xtensa-lx-rt = { path = "patches/xtensa-lx-rt" }

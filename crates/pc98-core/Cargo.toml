@@ -1,0 +1,13 @@
+[package]
+name = "pc98-core"
+description = "NEC PC-9800 machine emulation (no_std + alloc)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+profile = ["i386/profile"]
+
+[dependencies]
+i386 = { path = "../i386" }

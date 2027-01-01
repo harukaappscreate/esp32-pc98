@@ -1,0 +1,17 @@
+[package]
+name = "i386"
+description = "Intel 80386 CPU core (no_std)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+profile = []
+
+[dependencies]
+
+[dev-dependencies]
+
+[[example]]
+name = "sst"
