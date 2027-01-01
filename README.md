@@ -1,10 +1,10 @@
 # esp32-pc98 (unofficial)
 
-**A PC-98 on a microcontroller: an emulator of NEC's 386 computers for Japan, written in Rust for the ESP32-S3. It starts Linux 7.2, and it plays DEEPER, a 3D shooter of its own, in 256 colours with sound.** ([日本語](README.ja.md))
+**A PC-98 on a microcontroller: an emulator of NEC's 386 computers for Japan, written in Rust for the ESP32-S3. It starts Linux 7.2, and it plays two 3D shooters of its own in 256 colours with sound: DEEPER, and BENT LIGHT, a flight around a black hole.** ([日本語](README.ja.md))
 
-### ▶ [Play DEEPER in the browser](https://harukaappscreate.github.io/esp32-pc98/)
+### ▶ Play in the browser: [DEEPER](https://harukaappscreate.github.io/esp32-pc98/) or [BENT LIGHT](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
-[![DEEPER, a 3D shooter, in the emulator: a giant ship, a city at night, a tunnel, liquid metal, a fractal](images/deeper.gif)](https://harukaappscreate.github.io/esp32-pc98/)
+[<img src="images/deeper.gif" width="49%" alt="DEEPER, a 3D shooter, in the emulator: a giant ship, a city at night, a tunnel, liquid metal, a fractal">](https://harukaappscreate.github.io/esp32-pc98/) [<img src="images/bentlight.gif" width="49%" alt="BENT LIGHT, a 3D shooter, in the emulator: a black hole with its bent ring, a twisted beam, a star that is torn apart, the fall, the ring of light">](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
 There the same emulator runs on your computer or telephone, made into WebAssembly. What follows is about the board.
 
@@ -16,7 +16,8 @@ No JIT, and no assembly in the emulator: a plain interpreter in Rust, `no_std`. 
 
 | | | Seen on the board |
 |---|---|---|
-| **DEEPER** | The 3D shooter in the picture above: a title and seven scenes. MIT, [included](games/deeper/) | yes |
+| **DEEPER** | The 3D shooter in the left picture above: a title and seven scenes. MIT, [included](games/deeper/) | yes |
+| **BENT LIGHT** | The one in the right picture: a title, five scenes and an end. MIT, [included](games/bentlight/) | yes |
 | **Linux 7.2** | [Linux/pc98](https://github.com/awemorris/linux-pc98) by awemorris with BusyBox, as far as a shell, in 5 MB of memory | yes |
 | **A demo in 256 colours** | Built into the firmware. It starts when there is no disk | only in the version for a computer |
 | **FreeDOS(98)** | [FreeDOS for the PC-98](https://github.com/lpproj/fdkernel), up to `A:\>` and `DIR` | only in the version for a computer |
@@ -27,7 +28,11 @@ Linux and FreeDOS are not part of this repository. A [small program](tools/make_
 
 ![Six scenes of DEEPER](images/scenes.png)
 
-The pictures were recorded with the same emulator on a computer, at the 8 MHz of the board. In the GIF of Linux the start runs four times as fast; DEEPER is a few cuts out of one game.
+![The title and the five scenes of BENT LIGHT](images/bentlight_scenes.png)
+
+In BENT LIGHT the arch over the black hole is the back of the flat disk around it: the light comes over the top. Enemies behind the hole appear twice, and shots are bent as well. The way of the light was calculated beforehand on a computer of today; what the 386 does is to move the colours and to draw the enemies, the shots and the ship. [More about it](games/bentlight/).
+
+The pictures were recorded with the same emulator on a computer, at the 8 MHz of the board. In the GIF of Linux the start runs four times as fast. Those of the games are a few cuts out of one game each, for BENT LIGHT out of its demo.
 
 ## How fast it is
 
@@ -41,6 +46,8 @@ From the log of the board on January 1, 2027 (ESP32-S3 at 240 MHz, PSRAM at 40 M
 | Linux, while it starts | 9 while the kernel is loaded (12 seconds), then 33 to 45 | 84 to 99% | 3 to 4 a second |
 
 Linux takes about 42 seconds from the first line of the log to *Please press Enter*.
+
+BENT LIGHT was played on the board, but not measured there. In the version for a computer, with the same 8 MHz, it draws 10 to 25 new pictures a second.
 
 There are two kinds of "fps" here. The first column says whether the PC-98 keeps time: music, clock and game speed depend on it. The last one says how many different pictures you see. DEEPER draws every dot with the emulated 386, so a picture takes it four to seven frames. The number in the corner of the game is this second kind.
 
@@ -87,11 +94,11 @@ The picture also comes to the browser, so it may do without the display. That wa
 
 **This erases what is on the board now.**
 
-### DEEPER only, with Chrome alone
+### One of the games, with Chrome alone
 
-1. Download [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin) (3.8 MB).
+1. Download [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin) (3.8 MB) or [`esp32-pc98-bentlight.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-bentlight.bin) (9.7 MB). The board holds one of them at a time.
 2. Open <https://espressif.github.io/esptool-js/>, the flash tool of the maker of the chip. Press **Connect** and choose *USB JTAG/serial debug unit*.
-3. Change *Flash Address* to **`0x0`**, choose the file, leave the rest as it is, and press **Program**. It takes well under a minute.
+3. Change *Flash Address* to **`0x0`**, choose the file, leave the rest as it is, and press **Program**. DEEPER took 10 seconds here; BENT LIGHT is two and a half times as large.
 4. When it is done, unplug the cable and plug it in again. Close that page.
 
 If Connect finds nothing: hold **BOOT**, press and release **RST**, release BOOT, and try again.
@@ -113,7 +120,7 @@ espflash flash --confirm-port --flash-size 16mb --partition-table firmware/esp32
 espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 ```
 
-The display turns blue, green squares appear in the corner, and Linux begins. Without Linux on the board, DEEPER begins at once.
+The display turns blue, green squares appear in the corner, and Linux begins. Without Linux on the board, DEEPER begins at once. For BENT LIGHT, write `python3 tools/make_disks.py --bentlight` in the place of the line with `make_disks.py`.
 
 ## Use it
 
@@ -137,7 +144,10 @@ The page is in Japanese. Its buttons:
 | | |
 |---|---|
 | DEEPER | arrow keys or W A S D: fly. Z, X or Space: fire, start. F: the number in the corner. A gamepad on the computer works, too |
+| BENT LIGHT | the same keys. After 20 seconds at the title it plays by itself to the end. Shot down? Press Z within 9 seconds and go on from there; the last digit of the score counts how often |
 | Linux | press Enter once, then type: `uname -a`, `free`, `cat /proc/cpuinfo` |
+
+On a board with BENT LIGHT, the button for Linux (Linux 7.2 を起動) starts BENT LIGHT.
 
 The board is a USB sound device as well, *esp32-pc98 Audio*.
 
@@ -160,6 +170,7 @@ The board is a USB sound device as well, *esp32-pc98 Audio*.
 | [`crates/pc98-pc`](crates/pc98-pc) | The same PC-98 on a computer, without a window: writes PNG, WAV and text |
 | [`firmware/esp32s3`](firmware/esp32s3) | The board. One core is the 386. The other one feeds the display, USB, sound and the page |
 | [`games/deeper`](games/deeper) | DEEPER in C for a bare 386. The disk is ready to use; its Makefile makes it again |
+| [`games/bentlight`](games/bentlight) | BENT LIGHT, the same way |
 | [`web/pad.html`](web/pad.html) | The page for the board. It loads nothing from elsewhere |
 | [`crates/pc98-web`](crates/pc98-web), [`index.html`](index.html) | The same PC-98 in the browser. `web/pc98.wasm` is made from it |
 
@@ -190,10 +201,10 @@ No code was taken from them.
 
 ## How AI was used
 
-haruka_apps had the idea, chose what it should run, and tried every version on the real board. The logs from there led to the corrections. "No JIT" and "nothing but Rust" are decisions of haruka_apps, too: when the AI had put six pieces of assembly into the 386 to make it faster, they had to go. AIs wrote the programs and did the measuring: one made the first version, up to Linux and DEEPER, and Claude then found why it stopped on the board, made the 386, DEEPER and the display faster, checked everything, and wrote this page. DEEPER and the base of the firmware come from [esp32-x68k](https://github.com/harukaappscreate/esp32-x68k), an earlier work of haruka_apps, made with the help of AI, too.
+haruka_apps had the idea, chose what it should run, and tried every version on the real board. The logs from there led to the corrections. "No JIT" and "nothing but Rust" are decisions of haruka_apps, too: when the AI had put six pieces of assembly into the 386 to make it faster, they had to go. AIs wrote the programs and did the measuring: one made the first version, up to Linux and DEEPER, and Claude then found why it stopped on the board, made the 386, DEEPER and the display faster, checked everything, and wrote this page. DEEPER and the base of the firmware come from [esp32-x68k](https://github.com/harukaappscreate/esp32-x68k), an earlier work of haruka_apps, made with the help of AI, too. BENT LIGHT was made by Claude: haruka_apps wanted a 3D game full of the tricks of megademos, chose this idea out of several, asked for the demo and for going on from the same place, and played it on the board.
 
 ## License
 
-[MIT](LICENSE), DEEPER included. [THIRD_PARTY.md](THIRD_PARTY.md) names what comes from others.
+[MIT](LICENSE), DEEPER and BENT LIGHT included. [THIRD_PARTY.md](THIRD_PARTY.md) names what comes from others.
 
 PC-98, PC-9801 and PC-9821 are names of products of NEC. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries.

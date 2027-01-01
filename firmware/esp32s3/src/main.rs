@@ -542,7 +542,8 @@ fn build_machine(fs: &mut Option<Fs>, mode: BootMode) -> (Box<Machine>, BootMode
                 if let Some(disk) = f.open_sparse_hdd(&entry.name) {
                     let mut m = Box::new(Machine::new_386_5mb(build_hle_bios_rom()));
                     m.insert_hdd(0, disk);
-                    return (m, BootMode::Linux, format!("Linux: {}", entry.name));
+                    let kind = if entry.name.eq_ignore_ascii_case("LINUX98.S98") { "Linux" } else { "HDD" };
+                    return (m, BootMode::Linux, format!("{}: {}", kind, entry.name));
                 }
             }
         }
@@ -1428,7 +1429,7 @@ fn main() -> ! {
         }
 
         std_clock_boot &= clock_steps == CLOCK_STD;
-        if guest_frames == diag::CHECK_FRAME && std_clock_boot && current_mode == BootMode::Linux {
+        if guest_frames == diag::CHECK_FRAME && std_clock_boot && label.starts_with("Linux") {
             diag::check_linux_image(machine.as_ref().unwrap(), &mut fs);
         }
         guest_frames = guest_frames.saturating_add(1);

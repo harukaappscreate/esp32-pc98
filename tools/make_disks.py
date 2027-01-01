@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 haruka_apps. MIT License.
-"""Fetch Linux and FreeDOS for the PC-98 and put them, with DEEPER, into one image for the board.
+"""Put disks for the PC-98 into one image for the board: Linux and FreeDOS, which it fetches, and the games.
 
     python3 tools/make_disks.py                 # Linux, DEEPER and FreeDOS
     python3 tools/make_disks.py --deeper-only   # DEEPER alone, nothing is downloaded
+    python3 tools/make_disks.py --bentlight     # BENT LIGHT alone, nothing is downloaded
 
 Writes build/pc98_fs.img. Linux and FreeDOS are the work of others under the GPL. They are
 downloaded from where their authors publish them, checked, and kept in third_party/. They are not
@@ -62,12 +63,17 @@ def run(tool, *args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--deeper-only", action="store_true", help="leave out Linux and FreeDOS")
+    ap.add_argument("--bentlight", action="store_true", help="BENT LIGHT alone: the board starts it in the place of Linux")
     ap.add_argument("-o", "--output", default=path("build", "pc98_fs.img"))
     args = ap.parse_args()
     os.makedirs(path("build"), exist_ok=True)
 
     disks = ["DEEPER98.IMG=" + path("games", "deeper", "DEEPER98.IMG")]
-    if not args.deeper_only:
+    if args.bentlight:
+        # Too large for the memory of the board, so it is read piece by piece, like the disk of Linux.
+        run("make_sparse98.py", path("games", "bentlight", "BENT98.IMG"), "-o", path("build", "BENT98.S98"))
+        disks = [path("build", "BENT98.S98")]
+    elif not args.deeper_only:
         raw = path("build", "linux.img")
         with lzma.open(fetch(LINUX, "linux-pc98")) as src, open(raw, "wb") as dst:
             dst.write(src.read())

@@ -1,10 +1,10 @@
 # esp32-pc98（非公式）
 
-**マイコンの中の PC-98。NEC の 386 パソコンのエミュレーターを Rust で書いて、ESP32-S3 で動かしています。Linux 7.2 が起動し、自作の 3D シューティング『奥へ、もっと奥へ（DEEPER）』が 256 色・音つきで遊べます。** （[English](README.md)）
+**マイコンの中の PC-98。NEC の 386 パソコンのエミュレーターを Rust で書いて、ESP32-S3 で動かしています。Linux 7.2 が起動し、自作の 3D シューティング 2 本が、256 色・音つきで遊べます。『奥へ、もっと奥へ（DEEPER）』と、ブラックホールのまわりを飛ぶ『光が曲がる宇宙（BENT LIGHT）』です。** （[English](README.md)）
 
-### ▶ [ブラウザーで DEEPER を遊ぶ](https://harukaappscreate.github.io/esp32-pc98/)
+### ▶ ブラウザーで遊ぶ：[奥へ、もっと奥へ](https://harukaappscreate.github.io/esp32-pc98/)／[光が曲がる宇宙](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
-[![エミュレーターで動く DEEPER。巨大戦艦、夜の都市、トンネル、液体金属、フラクタル](images/deeper.gif)](https://harukaappscreate.github.io/esp32-pc98/)
+[<img src="images/deeper.gif" width="49%" alt="エミュレーターで動く DEEPER。巨大戦艦、夜の都市、トンネル、液体金属、フラクタル">](https://harukaappscreate.github.io/esp32-pc98/) [<img src="images/bentlight.gif" width="49%" alt="エミュレーターで動く BENT LIGHT。ブラックホールと曲がった輪、ねじれた光の柱、裂ける星、落下、光の輪">](https://harukaappscreate.github.io/esp32-pc98/#bentlight)
 
 このページでは、同じエミュレーターを WebAssembly にして、あなたのパソコンやスマホの中で動かしています。下の説明は、基板で動かす話です。
 
@@ -16,7 +16,8 @@ JIT なし、エミュレーターの中にアセンブリもなし。Rust（`no
 
 | | | 実機で確認 |
 |---|---|---|
-| **DEEPER** | 上の動画の 3D シューティング。題名と 7 つの場面。MIT、[同梱](games/deeper/) | ○ |
+| **DEEPER** | 上の左の 3D シューティング。題名と 7 つの場面。MIT、[同梱](games/deeper/) | ○ |
+| **BENT LIGHT**（光が曲がる宇宙） | 上の右の 3D シューティング。題名と 5 つの面と、終わりの画面。MIT、[同梱](games/bentlight/) | ○ |
 | **Linux 7.2** | awemorris さんの [Linux/pc98](https://github.com/awemorris/linux-pc98)（BusyBox）。メモリー 5 MB で、コマンドが打てる所まで | ○ |
 | **256 色のデモ** | ファームウェアに内蔵。ディスクが無いときに始まる | パソコン版でだけ確認 |
 | **FreeDOS(98)** | [PC-98 用の FreeDOS](https://github.com/lpproj/fdkernel)。`A:\>` が出て `DIR` が動く所まで | パソコン版でだけ確認 |
@@ -27,7 +28,11 @@ Linux と FreeDOS は、このリポジトリには入っていません。[小�
 
 ![DEEPER の 6 つの場面](images/scenes.png)
 
-画像は、同じエミュレーターをパソコンで動かして撮りました（基板と同じ 8 MHz の設定）。Linux の GIF は、起動の部分だけ 4 倍速です。DEEPER は、1 回のプレイから何か所かをつないでいます。
+![BENT LIGHT の題名と 5 つの面](images/bentlight_scenes.png)
+
+BENT LIGHT でブラックホールの上に見えるアーチは、まわりの平らな円盤の、向こう側です。光が曲がって、上を越えて届きます。穴の向こうの敵は 2 つに見え、弾も曲がります。光の道は、今のパソコンで前もって計算しました。386 がその場でするのは、色を動かすことと、敵・弾・自機を描くことです。[くわしい説明](games/bentlight/README.ja.md)
+
+画像は、同じエミュレーターをパソコンで動かして撮りました（基板と同じ 8 MHz の設定）。Linux の GIF は、起動の部分だけ 4 倍速です。ゲームは、それぞれ 1 回のプレイから何か所かをつないでいます（BENT LIGHT は、デモから）。
 
 ## 速さ
 
@@ -41,6 +46,8 @@ Linux と FreeDOS は、このリポジトリには入っていません。[小�
 | Linux、起動中 | カーネルを読む 12 秒は 9、そのあと 33〜45 | 84〜99% | 1 秒 3〜4 枚 |
 
 Linux は、ログの最初の行から *Please press Enter* まで約 42 秒です。
+
+BENT LIGHT は、基板で遊びましたが、数字は測っていません。同じ 8 MHz の設定のパソコン版では、新しい絵は 1 秒に 10〜25 枚です。
 
 「fps」は 2 種類あります。左の数字は、PC-98 が時間どおりに動いているか。曲、時計、ゲームの進む速さはこれで決まります。右の数字は、目に見える絵が 1 秒に何枚変わるか。DEEPER は全部の点を 386 が計算して描くので、1 枚に 4〜7 コマかかります。ゲームの右下に出る数字は、右の方です。
 
@@ -87,11 +94,11 @@ PC-98 がモニターに画面を送る回数は、1 秒に 60 回ではなく 5
 
 **基板に今入っているものは消えます。**
 
-### DEEPER だけ：Chrome だけでできる方法
+### ゲームを 1 本：Chrome だけでできる方法
 
-1. [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin)（3.8 MB）をダウンロードします。
+1. [`esp32-pc98-deeper.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-deeper.bin)（3.8 MB）か [`esp32-pc98-bentlight.bin`](https://github.com/harukaappscreate/esp32-pc98/releases/latest/download/esp32-pc98-bentlight.bin)（9.7 MB）をダウンロードします。基板に入るのは、どちらか 1 本です。
 2. <https://espressif.github.io/esptool-js/> を Chrome で開きます（チップの会社の書き込みツール）。**Connect** を押して、「USB JTAG/serial debug unit」を選びます。
-3. *Flash Address* を **`0x0`** に書きかえ、ファイルを選んで、**Program** を押します。ほかの欄はそのままです。1 分もかかりません。
+3. *Flash Address* を **`0x0`** に書きかえ、ファイルを選んで、**Program** を押します。ほかの欄はそのままです。DEEPER は 10 秒で終わりました。BENT LIGHT は、その 2 倍半の大きさです。
 4. 終わったら USB ケーブルを抜いて、また挿します。書き込みのページは閉じます。
 
 Connect で見つからないとき：**BOOT** を押したまま **RST** を押して離し、BOOT を離してから、もう一度。
@@ -113,7 +120,7 @@ espflash flash --confirm-port --flash-size 16mb --partition-table firmware/esp32
 espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 ```
 
-液晶が青くなり、左上に緑の四角が並んでから、Linux が始まります。Linux を入れていないときは、すぐ DEEPER が始まります。
+液晶が青くなり、左上に緑の四角が並んでから、Linux が始まります。Linux を入れていないときは、すぐ DEEPER が始まります。BENT LIGHT を入れるときは、`make_disks.py` の行を `python3 tools/make_disks.py --bentlight` にします。
 
 ## 使い方
 
@@ -135,7 +142,10 @@ espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 | | |
 |---|---|
 | DEEPER | 矢印キーか W A S D：動く。Z、X、スペース：撃つ、始める。F：右下の数字。パソコンにつないだゲームパッドでも |
+| BENT LIGHT | 同じキー。題名で 20 秒待つと、デモが最後まで遊びます。やられたら、9 秒以内に Z で、その場で続きから。得点の下 1 けたが、続けた回数です |
 | Linux | 最初に Enter を 1 回。そのあと `uname -a`、`free`、`cat /proc/cpuinfo` など |
+
+BENT LIGHT を書き込んだ基板では、「Linux 7.2 を起動」のボタンで BENT LIGHT が始まります。
 
 基板は USB の音の装置にもなります（*esp32-pc98 Audio*）。
 
@@ -158,6 +168,7 @@ espflash write-bin --confirm-port 0x310000 build/pc98_fs.img
 | [`crates/pc98-pc`](crates/pc98-pc) | 同じ PC-98 をパソコンで動かす。窓は出さず、PNG、WAV、文字に書き出す |
 | [`firmware/esp32s3`](firmware/esp32s3) | 基板用。コア 1 つが 386 の役、もう 1 つが液晶、USB、音、ページの係 |
 | [`games/deeper`](games/deeper) | 386 の上で直接動く、C で書いた DEEPER。ディスクは同梱。Makefile で作り直せます |
+| [`games/bentlight`](games/bentlight) | 同じ作りの BENT LIGHT |
 | [`web/pad.html`](web/pad.html) | 基板の操作ページ。外から何も読み込みません |
 | [`crates/pc98-web`](crates/pc98-web)、[`index.html`](index.html) | ブラウザーの中の同じ PC-98。`web/pc98.wasm` はここから作ります |
 
@@ -188,10 +199,10 @@ node tests/web.mjs
 
 ## AI の使い方
 
-アイデア、何を動かすかの決定、実機での確認は haruka_apps です。どの版も実際の基板で動かし、そのログが直す手がかりになりました。「JIT なし」「Rust だけ」も haruka_apps の決定です。AI が 386 を速くするためにアセンブリを 6 か所入れたときは、外すことになりました。プログラムと測定は AI が行いました。1 つの AI が、Linux と DEEPER までの最初の版を書きました。そのあと Claude が、基板で止まる原因を見つけ、386・DEEPER・液晶を速くし、全体を点検して、このページを書きました。DEEPER とファームウェアの土台は、haruka_apps の前の作品 [esp32-x68k](https://github.com/harukaappscreate/esp32-x68k) のもので、これも AI の助けを借りて作ったものです。
+アイデア、何を動かすかの決定、実機での確認は haruka_apps です。どの版も実際の基板で動かし、そのログが直す手がかりになりました。「JIT なし」「Rust だけ」も haruka_apps の決定です。AI が 386 を速くするためにアセンブリを 6 か所入れたときは、外すことになりました。プログラムと測定は AI が行いました。1 つの AI が、Linux と DEEPER までの最初の版を書きました。そのあと Claude が、基板で止まる原因を見つけ、386・DEEPER・液晶を速くし、全体を点検して、このページを書きました。DEEPER とファームウェアの土台は、haruka_apps の前の作品 [esp32-x68k](https://github.com/harukaappscreate/esp32-x68k) のもので、これも AI の助けを借りて作ったものです。BENT LIGHT は Claude が作りました。「メガデモの技を使いまくった 3D ゲーム」という注文、いくつかの案からの選択、「デモをつける」「その場で続きから」という決定、実機で遊ぶことは haruka_apps です。
 
 ## ライセンス
 
-DEEPER も含めて [MIT](LICENSE) です。ほかの人のものは [THIRD_PARTY.md](THIRD_PARTY.md)（英語）に書いてあります。
+DEEPER と BENT LIGHT も含めて [MIT](LICENSE) です。ほかの人のものは [THIRD_PARTY.md](THIRD_PARTY.md)（英語）に書いてあります。
 
 PC-98、PC-9801、PC-9821 は NEC の製品の名前です。Linux® は、米国その他の国における Linus Torvalds の登録商標です。

@@ -4,7 +4,7 @@ third_party/
 roms/
 __pycache__/
 .DS_Store
-# disks of others do not belong here; DEEPER98.IMG is our own
+# disks of others do not belong here; these two games are our own
 *.hdi
 *.nhd
 *.fdi
@@ -14,5 +14,6 @@ __pycache__/
 *.img
 *.IMG
 !games/deeper/DEEPER98.IMG
+!games/bentlight/BENT98.IMG
 *.bin
 *.elf
